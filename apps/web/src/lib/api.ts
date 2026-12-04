@@ -23,6 +23,31 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * RF-02: la API responde 403 con este código mientras la cuenta tenga
+ * pendiente el cambio de contraseña (salvo /auth/me, /auth/change-password,
+ * /auth/refresh y /auth/logout).
+ */
+export const CODIGO_CAMBIO_PASSWORD = "CAMBIO_PASSWORD_REQUERIDO";
+export const RUTA_CAMBIO_CLAVE = "/cambiar-clave";
+
+export interface LoginResponse {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  expires_in: number;
+  /** RF-02: la cuenta debe cambiar la contraseña antes de operar. */
+  debe_cambiar_password?: boolean;
+}
+
+export function esCambioPasswordRequerido(body: unknown): boolean {
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    (body as { codigo?: unknown }).codigo === CODIGO_CAMBIO_PASSWORD
+  );
+}
+
 async function request<T>(
   path: string,
   init: RequestInit = {},
@@ -68,6 +93,17 @@ async function request<T>(
     } catch {
       /* sin body */
     }
+    // En el navegador, si un administrador restableció la contraseña durante
+    // la sesión, cualquier llamada (p. ej. el sondeo de permisos) recibe este
+    // 403 y se lleva al usuario a completar el cambio.
+    if (
+      esCliente &&
+      res.status === 403 &&
+      esCambioPasswordRequerido(body) &&
+      window.location.pathname !== RUTA_CAMBIO_CLAVE
+    ) {
+      window.location.assign(RUTA_CAMBIO_CLAVE);
+    }
     const detail =
       (body as { detail?: string })?.detail || `HTTP ${res.status}`;
     throw new ApiError(res.status, detail, body);
@@ -85,7 +121,7 @@ export const api = {
   put: <T>(p: string, body?: unknown, token?: string) =>
     request<T>(p, { method: "PUT", body: body ? JSON.stringify(body) : undefined }, token),
   del: <T>(p: string, token?: string) => request<T>(p, { method: "DELETE" }, token),
-  loginForm: async (usuario: string, password: string) => {
+  loginForm: async (usuario: string, password: string): Promise<LoginResponse> => {
     if (isDemoMode()) {
       if (!usuario || !password) {
         throw new ApiError(400, "Usuario y contraseña requeridos");
@@ -113,11 +149,6 @@ export const api = {
         body,
       );
     }
-    return res.json() as Promise<{
-      access_token: string;
-      refresh_token: string;
-      token_type: string;
-      expires_in: number;
-    }>;
+    return res.json() as Promise<LoginResponse>;
   },
 };

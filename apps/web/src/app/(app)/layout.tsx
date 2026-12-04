@@ -7,8 +7,9 @@ import {
   Rocket,
   type LucideIcon,
 } from "lucide-react";
+import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/session";
-import { api } from "@/lib/api";
+import { api, RUTA_CAMBIO_CLAVE } from "@/lib/api";
 import { puedeVer } from "@/lib/roles";
 import { cargarPermisosServer } from "@/lib/permisos-funcionario";
 import { listarRolesUI } from "@/lib/roles-runtime";
@@ -129,9 +130,6 @@ function NavGroup({ title, items }: { title?: string; items: NavItem[] }) {
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const token = await requireAuth();
-  // Hidrata cache de permisos para que filtrar() respete /admin/permisos.
-  // Best-effort: si falla, cae a puedeVer() del sistema viejo.
-  await cargarPermisosServer(token);
 
   let me: Me | null = null;
   try {
@@ -139,6 +137,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   } catch {
     me = null;
   }
+  // RF-02: con el cambio de contraseña pendiente no se muestra ninguna
+  // pantalla del sistema (la API además rechaza esas peticiones con 403).
+  // Se comprueba en cada navegación porque un administrador puede
+  // restablecer la contraseña mientras la sesión está abierta.
+  if (me?.debe_cambiar_password) redirect(RUTA_CAMBIO_CLAVE);
+
+  // Hidrata cache de permisos para que filtrar() respete /admin/permisos.
+  // Best-effort: si falla, cae a puedeVer() del sistema viejo.
+  await cargarPermisosServer(token);
   const roles = me?.roles ?? [];
   const rolesDisponibles = await listarRolesUI();
 
@@ -250,16 +257,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <ThemeToggle variant="icon" />
           </div>
         </div>
-
-        {/* Password change alert */}
-        {me?.debe_cambiar_password && (
-          <div className="shrink-0 bg-amber-100 dark:bg-amber-950/40 border-b border-amber-300 dark:border-amber-800/50 px-6 py-2 text-sm text-amber-900 dark:text-amber-300">
-            Su contraseña debe cambiarse.{" "}
-            <Link href="/perfil" className="font-semibold underline">
-              Cambiar ahora
-            </Link>
-          </div>
-        )}
 
         <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto focus:outline-none">
           <div className="p-4 md:p-6">{children}</div>
