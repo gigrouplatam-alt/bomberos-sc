@@ -143,7 +143,6 @@ export default async function ComisionesPage({ searchParams }: SearchProps) {
                   <th className="text-left p-3">Fin</th>
                   <th className="text-left p-3">Resolución</th>
                   <th className="text-left p-3">Estado</th>
-                  <th className="text-right p-3"></th>
                 </tr>
               </thead>
               <tbody>
@@ -170,23 +169,11 @@ export default async function ComisionesPage({ searchParams }: SearchProps) {
                         <span className="badge badge-neutral">Cerrada</span>
                       )}
                     </td>
-                    <td className="p-3 text-right">
-                      {puedeEditar ? (
-                        <Link
-                          href={`/editar-pendiente/comisiones?id=${c.id}&desde=/ops/comisiones`}
-                          className="text-primary hover:underline text-xs"
-                        >
-                          Editar →
-                        </Link>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </td>
                   </tr>
                 ))}
                 {data.items.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="p-8 text-center text-muted-foreground">
+                    <td colSpan={7} className="p-8 text-center text-muted-foreground">
                       Sin comisiones.
                     </td>
                   </tr>
