@@ -32,10 +32,16 @@ services:
       APP_ENV: development
       APP_DEBUG: "false"
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/bomberos_caracas
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-cambiar-esto-en-produccion-debe-ser-largo-y-aleatorio}
+      # Obligatoria: sin ella `docker compose up` se detiene. Sin valor por
+      # defecto: un secreto escrito aquí sería público.
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Defina JWT_SECRET_KEY en .env (cadena aleatoria de 64+ caracteres)}
+      # Cuenta de administración inicial: la API la crea al arrancar SOLO si la
+      # BD no tiene ningún usuario con rol ADMIN, con cambio de contraseña
+      # obligatorio. En ese caso BOOTSTRAP_ADMIN_PASSWORD es obligatoria (la API
+      # no arranca sin ella); después del primer arranque puede quitarse del .env.
       BOOTSTRAP_ADMIN_USER: ${BOOTSTRAP_ADMIN_USER:-admin}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
-      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@bomberos.gob.ve}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
       CORS_ORIGINS: http://localhost:3000,http://localhost:5173
       LOG_LEVEL: INFO
       LOG_FORMAT: json

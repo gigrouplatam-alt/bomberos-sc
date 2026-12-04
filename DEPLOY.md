@@ -40,8 +40,11 @@ BOOTSTRAP_ADMIN_EMAIL=admin@bomberos.gob.ve
 WEB_CONCURRENCY=2
 ```
 
-> El config valida automáticamente la complejidad del password y normaliza
-> `postgres://` / `postgresql://` a `postgresql+asyncpg://`.
+> La API valida la complejidad de `BOOTSTRAP_ADMIN_PASSWORD` y normaliza
+> `postgres://` / `postgresql://` a `postgresql+asyncpg://`. Con
+> `APP_ENV=production` no arranca si `JWT_SECRET_KEY` es el valor por defecto.
+> La cuenta inicial solo se crea si la BD no tiene ningún administrador; si
+> no lo tiene y falta `BOOTSTRAP_ADMIN_PASSWORD`, la API no arranca.
 
 ### Railway
 
@@ -49,7 +52,7 @@ WEB_CONCURRENCY=2
 2. Railway detecta `railway.toml` y usa `apps/api/Dockerfile` con build context = repo root.
 3. Adjunta el plugin Postgres (Connect → tu servicio API). Railway inyecta `DATABASE_URL`.
 4. Settings → Variables → pega las demás del bloque de arriba.
-5. Deploy. El bootstrap aplica `sql/01_*.sql` … `sql/05_*.sql` y crea el ADMIN inicial.
+5. Deploy. El bootstrap aplica `sql/01_*.sql` … `sql/05_*.sql` y la API, al arrancar, crea el ADMIN inicial si no existe ninguno.
 6. Settings → Networking → Generate Domain → copia la URL pública (`xxx.up.railway.app`).
 
 ### Render (alternativa)

@@ -1169,7 +1169,7 @@ test.describe("MFA flow end-to-end", () => {
   test("usuario ADMIN sin MFA es forzado a enrollment", async ({ page }) => {
     await page.goto("/login");
     await page.fill("input[name=usuario]", "admin");
-    await page.fill("input[name=password]", "Admin#2026*");
+    await page.fill("input[name=password]", process.env.E2E_ADMIN_PASSWORD!);
     await page.click("button[type=submit]");
 
     // Backend devuelve 403 mfa_requerido al primer endpoint sensible
@@ -1202,7 +1202,7 @@ test.describe("MFA flow end-to-end", () => {
 
     // Login paso 1 + paso 2
     await page.fill("input[name=usuario]", "admin");
-    await page.fill("input[name=password]", "Admin#2026*");
+    await page.fill("input[name=password]", process.env.E2E_ADMIN_PASSWORD!);
     await page.click("button[type=submit]");
 
     await expect(page).toHaveURL(/\/login\/mfa$/);
@@ -1717,7 +1717,7 @@ Al activar RS256 los HS256 viejos no validan firma → todos los usuarios deben 
 6. Smoke test:
    ```bash
    curl -X POST https://bomberos.dc.local/auth/login \
-        -d "username=admin&password=Admin#2026*"
+        -d "username=admin&password=${E2E_ADMIN_PASSWORD}"
    # Debe devolver tokens
    ```
 

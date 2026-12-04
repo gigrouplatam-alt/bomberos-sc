@@ -79,13 +79,18 @@ docker-compose.yml         Stack local (Postgres + API)
 
 ```powershell
 $env:JWT_SECRET_KEY = (python -c "import secrets; print(secrets.token_urlsafe(64))")
+$env:BOOTSTRAP_ADMIN_PASSWORD = "<contraseña inicial que usted elige>"
 docker compose up -d postgres
 psql -h localhost -U postgres -d bomberos_caracas -f sql/99_run_all.sql
 docker compose up -d api
 ```
 
 - API: http://localhost:8000/docs
-- Login inicial: `admin` / `Admin#2026*` (forzado a cambiar al primer login)
+- Login inicial: `admin` (o `BOOTSTRAP_ADMIN_USER`) con la contraseña de
+  `BOOTSTRAP_ADMIN_PASSWORD`. El repositorio no trae ninguna contraseña: la
+  API crea esa cuenta al arrancar si no existe ningún administrador y exige
+  cambiarla en el primer inicio de sesión (la API rechaza todo lo demás con
+  403 hasta entonces). Detalle en [`docs/INSTALACION_LOCAL.md`](./docs/INSTALACION_LOCAL.md).
 
 ## Seguridad (resumen)
 

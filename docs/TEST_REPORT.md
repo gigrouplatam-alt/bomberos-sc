@@ -41,7 +41,7 @@ tests/test_security.py::test_password_complexity_validator PASSED
   `X-Frame-Options`, `Referrer-Policy`
 
 ### Pruebas pendientes (requieren PostgreSQL en ejecución)
-- Login real con `admin` / `Admin#2026*`
+- Login real con la cuenta de administración inicial
 - Endpoints CRUD contra BD viva
 - Trigger de auditoría (`aud.fn_audit`) registrando cambios
 

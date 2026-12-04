@@ -6,6 +6,13 @@
 > **Auditado por:** Claude Opus 4.7 con 5 agentes especializados en paralelo (frontend, backend, BD, infra, dependencias).
 > **Alcance:** repo `bomberos-caracas-bd` (API FastAPI + frontend Next.js 14 + Postgres 16 + scripts SQL + Docker/Compose + CI).
 
+> **Estado al 2026-12-03 (rama `teg/cierre-defensa`).** Cerrados o reducidos desde la auditoría:
+> - **P3-8 (cerrado):** `sql/04_seed.sql` ya no crea la cuenta `admin` con contraseña fija. La API crea la cuenta inicial al arrancar, solo si no hay ningún administrador, desde `BOOTSTRAP_ADMIN_PASSWORD`; sin esa variable y sin administrador no arranca. La contraseña antigua sigue en el historial de git: cualquier instalación que la conserve debe cambiarla.
+> - **P0-14 (cerrado):** `BOOTSTRAP_ADMIN_PASSWORD` se valida con la misma política que `change-password`, y el bootstrap del contenedor ya no restablece la contraseña del administrador en cada arranque.
+> - **P0-9 (parcial):** con `APP_ENV=production` la API no arranca si `JWT_SECRET_KEY` es el valor por defecto del código o el marcador publicado; `docker-compose.yml` exige la variable. Siguen pendientes HS256 y la revocación de tokens.
+> - **P0-13 (parcial):** `docker-compose.yml` ya no trae secreto JWT por defecto; las credenciales `postgres/postgres` siguen.
+> - **RF-02:** el cambio de contraseña obligatorio lo impone la API (403 `CAMBIO_PASSWORD_REQUERIDO` en todo salvo `/auth/me`, `/auth/change-password`, `/auth/refresh` y `/auth/logout`).
+
 ---
 
 ## 0 · Modelo de amenaza acordado
@@ -143,7 +150,7 @@ Severidades:
 | P3-5 | API | `api.ts:10` fallback `http://localhost:8000` si `NEXT_PUBLIC_API_URL` no está. Lanzar excepción en build. |
 | P3-6 | BD | `eslint 8` EOL (oct 2024). Sin CVE crítico activo pero sin futuros parches. Migrar a 9. |
 | P3-7 | BD | `core.proveedores.correo CITEXT` sin UNIQUE → posibles duplicados. |
-| P3-8 | BD | Admin con password literal `Admin#2026*` commiteado en `04_seed.sql:535`. Aunque está `debe_cambiar_password=TRUE`, queda en repo y en `RAISE NOTICE`. |
+| P3-8 | BD | Admin con password literal commiteado en `04_seed.sql:535` (retirado el 2026-12-03; ver «Estado» al inicio). Aunque está `debe_cambiar_password=TRUE`, queda en repo y en `RAISE NOTICE`. |
 
 ---
 

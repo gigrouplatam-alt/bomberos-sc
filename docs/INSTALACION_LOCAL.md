@@ -30,7 +30,7 @@ Cuatro contenedores definidos en el `docker-compose.yml` de la raíz:
 
 Las PCs entran a `http://sigp.bomberos` (puerto 80). Caddy manda `/sigp-api/*` a la API y el resto a la web, así el navegador siempre habla con un solo origen y no hay problemas de CORS aunque cambie el nombre o la IP.
 
-Al primer arranque, la API corre un bootstrap idempotente que aplica los esquemas SQL si la base está vacía y crea el usuario administrador inicial desde variables de entorno.
+Al primer arranque, la API corre un bootstrap idempotente que aplica los esquemas SQL si la base está vacía. Después, al iniciar, la API comprueba si existe algún usuario con rol ADMIN: si no existe, crea la cuenta de administración inicial a partir de las variables `BOOTSTRAP_ADMIN_*` (sección 4) con el cambio de contraseña obligatorio activado. El repositorio no contiene ninguna contraseña: los scripts SQL no crean usuarios.
 
 ## 3. Preparación (una sola vez, en una máquina con internet)
 
@@ -63,14 +63,23 @@ docker load -i bomberos_web.tar
 
 ## 4. Configuración del servidor
 
-Crear un archivo `.env` en la raíz del repositorio:
+Crear un archivo `.env` en la raíz del repositorio (no se versiona; protegerlo para que solo lo lea el administrador del servidor):
 
 ```
 JWT_SECRET_KEY=<cadena aleatoria de 64+ caracteres>
 BOOTSTRAP_ADMIN_USER=admin
-BOOTSTRAP_ADMIN_PASSWORD=<contraseña fuerte inicial>
-BOOTSTRAP_ADMIN_EMAIL=admin@bomberos.gob.ve
+BOOTSTRAP_ADMIN_PASSWORD=<contraseña inicial elegida por quien instala>
+BOOTSTRAP_ADMIN_EMAIL=<correo institucional del administrador, opcional>
 ```
+
+| Variable | Obligatoria | Para qué |
+|---|---|---|
+| `JWT_SECRET_KEY` | Siempre | Firma de los tokens de sesión. Sin ella `docker compose up` se detiene, y con `APP_ENV=production` la API tampoco arranca si se deja el valor por defecto del código. Cambiarla cierra todas las sesiones abiertas. |
+| `BOOTSTRAP_ADMIN_PASSWORD` | Solo si la base no tiene ningún administrador | Contraseña inicial de la cuenta de administración. Debe cumplir la política (10 o más caracteres, con mayúscula, minúscula, dígito y carácter especial). Si falta en ese caso, la API no arranca y lo indica en el registro (`docker compose logs api`). |
+| `BOOTSTRAP_ADMIN_USER` | No (por defecto `admin`) | Nombre de usuario de esa cuenta. |
+| `BOOTSTRAP_ADMIN_EMAIL` | No | Correo de esa cuenta. |
+
+La cuenta inicial se crea una sola vez, con el rol ADMIN y con el cambio de contraseña obligatorio: en el primer ingreso el sistema lleva a la pantalla de cambio de contraseña y la API rechaza cualquier otra operación hasta completarlo. Si la base ya tiene un administrador, las variables `BOOTSTRAP_ADMIN_*` se ignoran: no se crean cuentas ni se cambian contraseñas. Por eso, después del primer ingreso, conviene borrar `BOOTSTRAP_ADMIN_PASSWORD` del `.env`.
 
 Para generar el JWT secret en PowerShell:
 
@@ -93,7 +102,7 @@ curl http://localhost/           # la web responde por Caddy
 curl http://localhost:8000/health  # la API responde directo
 ```
 
-Primer ingreso desde el propio servidor: `http://localhost` con el usuario y contraseña del bootstrap. El sistema fuerza el cambio de contraseña en el primer login. Los contenedores arrancan solos al reiniciar el servidor (`restart: unless-stopped`), solo Docker debe estar configurado para iniciar con el sistema.
+Primer ingreso desde el propio servidor: `http://localhost` con `BOOTSTRAP_ADMIN_USER` y `BOOTSTRAP_ADMIN_PASSWORD`. El sistema lleva directamente a «Cambie su contraseña» y no permite usar ninguna otra pantalla hasta definir una contraseña personal. Si la API no arranca, `docker compose logs api` muestra el motivo (por ejemplo, que falta `BOOTSTRAP_ADMIN_PASSWORD` porque la base no tiene administrador). Los contenedores arrancan solos al reiniciar el servidor (`restart: unless-stopped`), solo Docker debe estar configurado para iniciar con el sistema.
 
 ## 6. Instalación en las PCs cliente
 
@@ -124,4 +133,4 @@ Conservar al menos 14 días y copiar semanalmente a un segundo medio. El respald
 
 ---
 
-_Última actualización: julio 2026_
+_Última actualización: diciembre 2026_
