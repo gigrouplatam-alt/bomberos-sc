@@ -578,6 +578,14 @@ export async function registrarFallecimiento(
 
 const MOTIVOS_EGRESO = ["RENUNCIA", "DESTITUCION", "ABANDONO_TRABAJO", "OTRO"];
 
+/** Motivo del formulario → tipo de egreso del período de servicio. */
+const TIPO_EGRESO_POR_MOTIVO: Record<string, string> = {
+  RENUNCIA: "RENUNCIA",
+  DESTITUCION: "DESTITUCION",
+  ABANDONO_TRABAJO: "ABANDONO",
+  OTRO: "OTRO",
+};
+
 export interface EgresarPayload {
   fecha_egreso: string;
   motivo: string;
@@ -595,12 +603,48 @@ export async function egresar(
   if (!MOTIVOS_EGRESO.includes(raw.motivo)) {
     return { ok: false, error: "Motivo de egreso inválido" };
   }
+  // La API cierra el período de servicio vigente con esta fecha y tipo.
   const body: Record<string, unknown> = {
     estatus_nuevo: "EGRESADO",
     fecha_efectiva: raw.fecha_egreso,
     motivo: raw.motivo,
+    tipo_egreso: TIPO_EGRESO_POR_MOTIVO[raw.motivo],
   };
   if (reqStr(raw.base_legal)) body.base_legal = raw.base_legal!.trim();
   if (reqStr(raw.observaciones)) body.observaciones = raw.observaciones!.trim();
   return ejecutarCambioEstatus(funcionarioId, body);
+}
+
+// ─── 16. Registrar reingreso (nuevo período de servicio) ──────────────────
+
+const TIPOS_INGRESO = ["REINGRESO", "REINCORPORACION"];
+
+export interface ReingresarPayload {
+  fecha_ingreso: string;
+  tipo_ingreso: string;
+  motivo?: string;
+  resolucion?: string;
+  base_legal?: string;
+  observaciones?: string;
+}
+
+export async function reingresar(
+  funcionarioId: number,
+  raw: ReingresarPayload,
+): Promise<AccionResult> {
+  if (!reqStr(raw.fecha_ingreso)) {
+    return { ok: false, error: "La fecha de reingreso es obligatoria" };
+  }
+  if (!TIPOS_INGRESO.includes(raw.tipo_ingreso)) {
+    return { ok: false, error: "Tipo de ingreso inválido" };
+  }
+  const payload: Record<string, unknown> = {
+    fecha_ingreso: raw.fecha_ingreso,
+    tipo_ingreso: raw.tipo_ingreso,
+  };
+  if (reqStr(raw.motivo)) payload.motivo = raw.motivo!.trim();
+  if (reqStr(raw.resolucion)) payload.resolucion = raw.resolucion!.trim();
+  if (reqStr(raw.base_legal)) payload.base_legal = raw.base_legal!.trim();
+  if (reqStr(raw.observaciones)) payload.observaciones = raw.observaciones!.trim();
+  return ejecutar(`/funcionarios/${funcionarioId}/reingreso`, payload, funcionarioId);
 }

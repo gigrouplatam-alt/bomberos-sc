@@ -70,7 +70,8 @@ export default function FormEgresar({
 
       <WarningBanner>
         El egreso es una baja administrativa. El estatus pasa a{" "}
-        <strong>EGRESADO</strong> y el funcionario sale de la nómina activa.
+        <strong>EGRESADO</strong>, se cierra el período de servicio vigente con
+        la fecha de egreso y el funcionario sale de la nómina activa.
       </WarningBanner>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -15,6 +15,7 @@ import {
   LogOut,
   Minus,
   UserMinus,
+  UserPlus,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -35,6 +36,7 @@ import FormPreJubilar from "./acciones/FormPreJubilar";
 import FormJubilar from "./acciones/FormJubilar";
 import FormFallecimiento from "./acciones/FormFallecimiento";
 import FormEgresar from "./acciones/FormEgresar";
+import FormReingresar from "./acciones/FormReingresar";
 
 export type AccionKey =
   | "reposo"
@@ -49,7 +51,8 @@ export type AccionKey =
   | "pre-jubilar"
   | "jubilar"
   | "fallecimiento"
-  | "egresar";
+  | "egresar"
+  | "reingresar";
 
 interface AccionDef {
   key: AccionKey;
@@ -62,6 +65,8 @@ interface AccionDef {
   roles: Rol[];
   /** Tonalidad de la acción (visual). */
   tone?: "default" | "warning" | "danger";
+  /** Recurso de la matriz de permisos que gobierna la acción (por defecto, `key`). */
+  permiso?: AccionKey;
 }
 
 const NO_TERMINAL = (s: string) => !["JUBILADO", "FALLECIDO", "EGRESADO"].includes(s);
@@ -179,6 +184,16 @@ export const ACCIONES_DEF: AccionDef[] = [
     roles: ["RRHH"],
     tone: "danger",
   },
+  {
+    key: "reingresar",
+    label: "Registrar reingreso",
+    short: "Reingreso",
+    Icon: UserPlus,
+    visible: (s) => ["EGRESADO", "JUBILADO"].includes(s),
+    roles: ["RRHH"],
+    // Mismo permiso que el egreso: quien registra egresos registra reingresos.
+    permiso: "egresar",
+  },
 ];
 
 export interface CatalogosAcciones {
@@ -220,7 +235,7 @@ export default function PanelAcciones({
   function tienePermiso(a: AccionDef): boolean {
     if (userRoles.includes("ADMIN")) return true;
     if (tieneCache()) {
-      const nivel = getNivelDesdeCache("accion_panel", a.key, userRoles);
+      const nivel = getNivelDesdeCache("accion_panel", a.permiso ?? a.key, userRoles);
       return nivel !== null && nivel !== "none";
     }
     return hasAnyRole(userRoles, a.roles);
@@ -335,5 +350,7 @@ function renderForm(
       return <FormFallecimiento {...base} />;
     case "egresar":
       return <FormEgresar {...base} />;
+    case "reingresar":
+      return <FormReingresar {...base} estatusActual={ctx.estatus} />;
   }
 }
