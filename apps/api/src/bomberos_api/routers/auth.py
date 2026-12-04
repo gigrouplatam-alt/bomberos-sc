@@ -6,7 +6,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select, text
 
 from bomberos_api.config import get_settings
-from bomberos_api.core.deps import CurrentUser, DbSession
+from bomberos_api.core.deps import DbSession, UsuarioAutenticado
 from bomberos_api.core.security import (
     create_token,
     decode_token,
@@ -175,6 +175,7 @@ async def login(
         access_token=access,
         refresh_token=refresh,
         expires_in=s.jwt_access_token_expire_minutes * 60,
+        debe_cambiar_password=user.debe_cambiar_password,
     )
 
 
@@ -209,11 +210,12 @@ async def refresh_token(payload: RefreshRequest, db: DbSession) -> TokenResponse
         access_token=access,
         refresh_token=new_refresh,
         expires_in=s.jwt_access_token_expire_minutes * 60,
+        debe_cambiar_password=user.debe_cambiar_password,
     )
 
 
 @router.get("/me", response_model=UsuarioMeResponse)
-async def me(user: CurrentUser, db: DbSession) -> UsuarioMeResponse:
+async def me(user: UsuarioAutenticado, db: DbSession) -> UsuarioMeResponse:
     result = await db.execute(
         select(Rol.codigo)
         .join(UsuarioRol, UsuarioRol.rol_id == Rol.id)
@@ -238,9 +240,17 @@ async def me(user: CurrentUser, db: DbSession) -> UsuarioMeResponse:
 async def change_password(
     request: Request,
     payload: ChangePasswordRequest,
-    user: CurrentUser,
+    user: UsuarioAutenticado,
     db: DbSession,
 ) -> None:
+    """Cambia la contraseña de la propia cuenta.
+
+    Disponible aunque el cambio esté pendiente (RF-02): es justamente la vía
+    para completarlo. La política (10+ caracteres, mayúscula, minúscula, dígito
+    y carácter especial) la valida `ChangePasswordRequest` (422 si no cumple).
+    Al guardar una contraseña válida se apaga `debe_cambiar_password` y la
+    cuenta recupera el acceso al resto de la API con el mismo token.
+    """
     if not verify_password(payload.password_actual, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -266,7 +276,7 @@ async def change_password(
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def logout(request: Request, user: CurrentUser, db: DbSession) -> None:
+async def logout(request: Request, user: UsuarioAutenticado, db: DbSession) -> None:
     """Logout best-effort: registra el evento. El JWT seguirá válido hasta su exp;
     para invalidación inmediata implementar lista de revocación con Redis (siguiente fase)."""
     ip = _client_ip(request)

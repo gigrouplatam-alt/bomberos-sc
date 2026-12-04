@@ -5,11 +5,13 @@ import secrets
 import asyncpg
 import pytest
 
-from tests.integration.conftest import cedula_aleatoria
+from tests.integration.conftest import ADMIN_USER, cedula_aleatoria
 
 
 async def test_crud_funcionario_con_auditoria(client, pg, admin_headers):
-    admin_id = await pg.fetchval("SELECT id FROM seguridad.usuarios WHERE usuario='admin'")
+    admin_id = await pg.fetchval(
+        "SELECT id FROM seguridad.usuarios WHERE usuario=$1", ADMIN_USER
+    )
     ced = cedula_aleatoria()
 
     # Crear

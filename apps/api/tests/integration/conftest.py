@@ -9,6 +9,10 @@ Requisitos: una BD PostgreSQL con el esquema cargado mediante
 
 Cada prueba usa usuarios y funcionarios con nombres/cédulas aleatorios, así que
 pueden correr repetidamente sobre la misma BD sin limpiarla.
+
+El repositorio ya no trae ninguna cuenta con contraseña conocida: las pruebas
+crean (o ajustan) su propio administrador `it_admin` con una contraseña
+aleatoria por sesión. NO ejecute estas pruebas contra una BD con datos reales.
 """
 
 import os
@@ -21,11 +25,13 @@ import httpx
 import pytest
 
 from bomberos_api.config import get_settings
+from bomberos_api.core.security import hash_password
 from bomberos_api.database import dispose_engine
 from bomberos_api.main import app
 
-ADMIN_USER = os.environ.get("BOMBEROS_TEST_ADMIN_USER", "admin")
-ADMIN_PASSWORD = os.environ.get("BOMBEROS_TEST_ADMIN_PASSWORD", "Admin#2026*")
+ADMIN_USER = "it_admin"
+# Aleatoria en cada sesión de pytest: ninguna clave de pruebas queda fija.
+ADMIN_PASSWORD = f"It#{secrets.token_urlsafe(18)}9a"
 CLAVE_PRUEBA = "Sup3rPass!2026"
 
 _AQUI = Path(__file__).parent
@@ -88,8 +94,45 @@ def bearer(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+_admin_listo = False
+
+
+async def _asegurar_admin_de_pruebas(pg: asyncpg.Connection) -> None:
+    """Crea o reajusta la cuenta ADMIN de las pruebas (una vez por sesión).
+
+    Queda sin cambio de contraseña pendiente: las pruebas que verifican RF-02
+    usan sus propias cuentas con el indicador activo.
+    """
+    global _admin_listo
+    if _admin_listo:
+        return
+    usuario_id = await pg.fetchval(
+        """INSERT INTO seguridad.usuarios
+               (usuario, password_hash, nombre_completo, debe_cambiar_password)
+           VALUES ($1, $2, 'Administrador de pruebas de integración', FALSE)
+           ON CONFLICT (usuario) DO UPDATE
+              SET password_hash = EXCLUDED.password_hash,
+                  debe_cambiar_password = FALSE,
+                  activo = TRUE,
+                  bloqueado = FALSE,
+                  motivo_bloqueo = NULL,
+                  intentos_fallidos = 0
+           RETURNING id""",
+        ADMIN_USER,
+        hash_password(ADMIN_PASSWORD),
+    )
+    await pg.execute(
+        """INSERT INTO seguridad.usuario_roles (usuario_id, rol_id)
+           SELECT $1, id FROM seguridad.roles WHERE codigo = 'ADMIN'
+           ON CONFLICT DO NOTHING""",
+        usuario_id,
+    )
+    _admin_listo = True
+
+
 @pytest.fixture
-async def admin_headers(client) -> dict[str, str]:
+async def admin_headers(client, pg) -> dict[str, str]:
+    await _asegurar_admin_de_pruebas(pg)
     r = await login(client, ADMIN_USER, ADMIN_PASSWORD)
     assert r.status_code == 200, f"login admin falló: {r.status_code} {r.text}"
     return bearer(r.json()["access_token"])
@@ -97,9 +140,15 @@ async def admin_headers(client) -> dict[str, str]:
 
 @pytest.fixture
 def crear_usuario(client, admin_headers):
-    """Crea un usuario real vía POST /admin/usuarios con los roles indicados."""
+    """Crea un usuario real vía POST /admin/usuarios con los roles indicados.
 
-    async def _crear(*roles: str) -> dict:
+    Toda cuenta nueva nace con el cambio de contraseña pendiente (RF-02). Salvo
+    que se pida `cambio_pendiente=True`, el administrador fija la misma clave
+    con POST /admin/usuarios/{id}/reset-password y `debe_cambiar_password`
+    en falso, de modo que la cuenta queda lista para operar.
+    """
+
+    async def _crear(*roles: str, cambio_pendiente: bool = False) -> dict:
         nombre = f"it_{secrets.token_hex(5)}"
         r = await client.post(
             "/admin/usuarios",
@@ -112,7 +161,16 @@ def crear_usuario(client, admin_headers):
             },
         )
         assert r.status_code == 201, r.text
-        return {"id": r.json()["id"], "usuario": nombre, "clave": CLAVE_PRUEBA}
+        assert r.json()["debe_cambiar_password"] is True
+        usuario_id = r.json()["id"]
+        if not cambio_pendiente:
+            r = await client.post(
+                f"/admin/usuarios/{usuario_id}/reset-password",
+                headers=admin_headers,
+                json={"password_nuevo": CLAVE_PRUEBA, "debe_cambiar_password": False},
+            )
+            assert r.status_code == 204, r.text
+        return {"id": usuario_id, "usuario": nombre, "clave": CLAVE_PRUEBA}
 
     return _crear
 

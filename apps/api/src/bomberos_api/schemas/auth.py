@@ -1,6 +1,6 @@
-import re
-
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from bomberos_api.core.politica_password import validar_politica_password
 
 
 class LoginRequest(BaseModel):
@@ -15,6 +15,9 @@ class TokenResponse(BaseModel):
     refresh_token: str
     token_type: str = "bearer"
     expires_in: int  # segundos
+    # RF-02: si es True, el cliente debe llevar al usuario a cambiar la
+    # contraseña; la API rechaza todo lo demás con 403 hasta que lo haga.
+    debe_cambiar_password: bool = False
 
 
 class RefreshRequest(BaseModel):
@@ -23,20 +26,12 @@ class RefreshRequest(BaseModel):
 
 class ChangePasswordRequest(BaseModel):
     password_actual: str = Field(min_length=1, max_length=128)
-    password_nuevo: str = Field(min_length=10, max_length=128)
+    password_nuevo: str
 
     @field_validator("password_nuevo")
     @classmethod
     def password_strength(cls, v: str) -> str:
-        if not re.search(r"[A-Z]", v):
-            raise ValueError("La contraseña debe incluir al menos una mayúscula.")
-        if not re.search(r"[a-z]", v):
-            raise ValueError("La contraseña debe incluir al menos una minúscula.")
-        if not re.search(r"\d", v):
-            raise ValueError("La contraseña debe incluir al menos un dígito.")
-        if not re.search(r"[^A-Za-z0-9]", v):
-            raise ValueError("La contraseña debe incluir al menos un carácter especial.")
-        return v
+        return validar_politica_password(v)
 
 
 class UsuarioMeResponse(BaseModel):

@@ -15,9 +15,39 @@ routers pueden seguir capturando IntegrityError localmente (integrity_409).
 """
 
 from asyncpg import exceptions as pgexc
-from fastapi import Request, status
+from fastapi import HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError
+
+# Código de error estable para que los clientes distingan el bloqueo por cambio
+# de contraseña pendiente (RF-02) de cualquier otro 403 (rol insuficiente,
+# cuenta inactiva...). Viaja en el cuerpo (`codigo`) y en la cabecera.
+CODIGO_CAMBIO_PASSWORD = "CAMBIO_PASSWORD_REQUERIDO"
+CABECERA_CODIGO_ERROR = "X-Codigo-Error"
+
+
+class CambioPasswordRequerido(HTTPException):
+    """La cuenta debe cambiar su contraseña antes de usar el resto de la API."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Debe cambiar su contraseña antes de continuar. "
+                "Use POST /auth/change-password."
+            ),
+            headers={CABECERA_CODIGO_ERROR: CODIGO_CAMBIO_PASSWORD},
+        )
+
+
+async def cambio_password_handler(
+    request: Request, exc: CambioPasswordRequerido
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail, "codigo": CODIGO_CAMBIO_PASSWORD},
+        headers=exc.headers,
+    )
 
 # SQLSTATE → (status HTTP, prefijo de mensaje)
 _SQLSTATE_MAP: dict[str, tuple[int, str]] = {
@@ -104,3 +134,6 @@ def register_exception_handlers(app) -> None:
     # IntegrityError es subclase de DBAPIError; un solo handler cubre ambos
     # porque Starlette resuelve por MRO y DBAPIError es la base común.
     app.add_exception_handler(DBAPIError, dbapi_error_handler)
+    # Subclase de HTTPException: Starlette elige este manejador por MRO antes
+    # que el genérico, y así el cuerpo lleva el `codigo` además del `detail`.
+    app.add_exception_handler(CambioPasswordRequerido, cambio_password_handler)
