@@ -2170,6 +2170,31 @@ _TIPO_MOVIMIENTO = {
     "EGRESADO": "EGRESO",
 }
 
+# Estatus que cierran el servicio: el funcionario no tiene período vigente.
+# Volver a ACTIVO desde ellos es un REINGRESO (nuevo período), no un cambio
+# de estatus.
+_ESTATUS_SIN_SERVICIO = {"EGRESADO", "JUBILADO", "FALLECIDO"}
+
+# Tipos de egreso administrativo (personal.periodos_servicio.tipo_egreso).
+# JUBILACION y FALLECIMIENTO tienen su propio registro en /egresos.
+TipoEgresoAdministrativo = Literal[
+    "RENUNCIA",
+    "DESTITUCION",
+    "DESPIDO",
+    "ABANDONO",
+    "EXCEDENCIA",
+    "MILITAR",
+    "NO_RATIFICADO",
+    "OTRO",
+]
+
+# Motivos que envía el formulario «Egresar» de la ficha.
+_MOTIVO_A_TIPO_EGRESO = {
+    "RENUNCIA": "RENUNCIA",
+    "DESTITUCION": "DESTITUCION",
+    "ABANDONO_TRABAJO": "ABANDONO",
+}
+
 
 class CambioEstatusIn(BaseModel):
     estatus_nuevo: Literal["SUSPENDIDO", "ACTIVO", "EGRESADO"]
@@ -2179,6 +2204,17 @@ class CambioEstatusIn(BaseModel):
     base_legal: str | None = None
     resolucion: str | None = None
     observaciones: str | None = None
+    # Solo para EGRESADO. Si no se envía, se deduce del motivo (o queda OTRO).
+    tipo_egreso: TipoEgresoAdministrativo | None = None
+
+
+async def _periodo_vigente(db, funcionario_id: int) -> PeriodoServicio | None:
+    return await db.scalar(
+        select(PeriodoServicio).where(
+            PeriodoServicio.funcionario_id == funcionario_id,
+            PeriodoServicio.fecha_egreso.is_(None),
+        )
+    )
 
 
 @router.post(
@@ -2195,6 +2231,12 @@ async def cambiar_estatus(
     """Cambia el estatus del funcionario dejando el movimiento registrado en
     ops.movimientos_estatus (motivo, fechas, resolución, base legal). Sustituye
     al PATCH pelado que descartaba esos campos en silencio.
+
+    El EGRESO cierra además el período de servicio vigente con la fecha del
+    egreso, en la misma transacción, mediante personal.fn_registrar_egreso; el
+    disparador tr_periodos_sync deja el estatus en EGRESADO. Así el egreso
+    queda en el historial de períodos y un reingreso posterior puede abrir el
+    período siguiente sin chocar con la restricción de exclusión temporal.
     """
     funcionario = await db.scalar(
         select(Funcionario).where(Funcionario.id == funcionario_id)
@@ -2204,11 +2246,37 @@ async def cambiar_estatus(
     await assert_scope_funcionario(db, user, funcionario)
 
     estatus_anterior = funcionario.estatus
+    if estatus_anterior in _ESTATUS_SIN_SERVICIO:
+        detalle = (
+            "Un funcionario fallecido no admite cambios de estatus."
+            if estatus_anterior == "FALLECIDO"
+            else f"El funcionario está {estatus_anterior} y no tiene período de "
+            "servicio vigente. Para que vuelva al servicio registre un reingreso."
+        )
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detalle)
     if estatus_anterior == payload.estatus_nuevo:
         raise HTTPException(
             status_code=400,
             detail=f"El funcionario ya está en estatus {payload.estatus_nuevo}",
         )
+
+    fecha_efectiva = payload.fecha_efectiva or date.today()
+    periodo: PeriodoServicio | None = None
+    if payload.estatus_nuevo == "EGRESADO":
+        periodo = await _periodo_vigente(db, funcionario_id)
+        if periodo is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="El funcionario no tiene un período de servicio vigente que cerrar.",
+            )
+        if fecha_efectiva < periodo.fecha_ingreso:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "La fecha de egreso no puede ser anterior al ingreso del período "
+                    f"vigente ({periodo.fecha_ingreso.isoformat()})."
+                ),
+            )
 
     await _set_audit_ctx(db, user.id, _client_ip(request))
 
@@ -2217,7 +2285,7 @@ async def cambiar_estatus(
         tipo=_TIPO_MOVIMIENTO[payload.estatus_nuevo],
         estatus_anterior=estatus_anterior,
         estatus_nuevo=payload.estatus_nuevo,
-        fecha_efectiva=payload.fecha_efectiva or date.today(),
+        fecha_efectiva=fecha_efectiva,
         fecha_fin=payload.fecha_fin,
         motivo=payload.motivo,
         base_legal=payload.base_legal,
@@ -2226,12 +2294,172 @@ async def cambiar_estatus(
         created_by=user.id,
     )
     db.add(movimiento)
-    funcionario.estatus = payload.estatus_nuevo
     await db.flush()
-    return {
+
+    respuesta: dict[str, Any] = {
         "id": movimiento.id,
         "estatus_anterior": estatus_anterior,
         "estatus_nuevo": payload.estatus_nuevo,
+    }
+    if periodo is not None:
+        tipo_egreso = payload.tipo_egreso or _MOTIVO_A_TIPO_EGRESO.get(
+            (payload.motivo or "").strip().upper(), "OTRO"
+        )
+        # Cierra el período y, por disparador, fija el estatus EGRESADO.
+        await db.execute(
+            text(
+                "SELECT personal.fn_registrar_egreso(:f, :fec, :tipo, :motivo, :res, :base)"
+            ).bindparams(
+                f=funcionario_id,
+                fec=fecha_efectiva,
+                tipo=tipo_egreso,
+                motivo=payload.motivo,
+                res=payload.resolucion,
+                base=payload.base_legal,
+            )
+        )
+        respuesta["periodo_cerrado"] = {
+            "id": periodo.id,
+            "numero_periodo": periodo.numero_periodo,
+            "fecha_egreso": fecha_efectiva.isoformat(),
+            "tipo_egreso": tipo_egreso,
+        }
+    else:
+        funcionario.estatus = payload.estatus_nuevo
+        await db.flush()
+    return respuesta
+
+
+class ReingresoIn(BaseModel):
+    fecha_ingreso: date
+    tipo_ingreso: Literal["REINGRESO", "REINCORPORACION"] = "REINGRESO"
+    motivo: str | None = None
+    resolucion: str | None = None
+    base_legal: str | None = None
+    observaciones: str | None = None
+
+
+@router.post(
+    "/{funcionario_id}/reingreso",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_role("RRHH", "SUPERVISOR", "INSPECTOR", "ADMIN"))],
+)
+async def registrar_reingreso(
+    request: Request,
+    funcionario_id: int,
+    payload: ReingresoIn,
+    db: DbSession,
+    user: CurrentUser,
+) -> dict[str, Any]:
+    """Registra el reingreso (o la reincorporación) de un funcionario egresado
+    o jubilado: abre un NUEVO período de servicio con personal.fn_registrar_ingreso.
+
+    El disparador tr_periodos_sync devuelve el estatus a ACTIVO y conserva
+    fecha_primer_ingreso (mínimo de todos los períodos). El evento queda en
+    ops.movimientos_estatus como REACTIVACION y en aud.log_cambios.
+    """
+    funcionario = await db.scalar(
+        select(Funcionario).where(Funcionario.id == funcionario_id)
+    )
+    if funcionario is None:
+        raise HTTPException(status_code=404, detail="Funcionario no encontrado")
+    await assert_scope_funcionario(db, user, funcionario)
+
+    estatus_anterior = funcionario.estatus
+    if estatus_anterior == "FALLECIDO":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No se puede registrar el reingreso de un funcionario fallecido.",
+        )
+    if estatus_anterior not in ("EGRESADO", "JUBILADO"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Solo se registra el reingreso de un funcionario egresado o jubilado "
+                f"(estatus actual: {estatus_anterior})."
+            ),
+        )
+    if await _periodo_vigente(db, funcionario_id) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El funcionario ya tiene un período de servicio vigente.",
+        )
+    ultimo_egreso = await db.scalar(
+        select(func.max(PeriodoServicio.fecha_egreso)).where(
+            PeriodoServicio.funcionario_id == funcionario_id
+        )
+    )
+    if ultimo_egreso is not None and payload.fecha_ingreso < ultimo_egreso:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "La fecha de reingreso no puede ser anterior al último egreso "
+                f"({ultimo_egreso.isoformat()})."
+            ),
+        )
+
+    await _set_audit_ctx(db, user.id, _client_ip(request))
+    try:
+        periodo_id = await db.scalar(
+            text(
+                "SELECT personal.fn_registrar_ingreso(:f, :fec, :tipo, :motivo, :res)"
+            ).bindparams(
+                f=funcionario_id,
+                fec=payload.fecha_ingreso,
+                tipo=payload.tipo_ingreso,
+                motivo=payload.motivo,
+                res=payload.resolucion,
+            )
+        )
+    except IntegrityError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El nuevo período se solapa con un período de servicio existente.",
+        ) from e
+    if payload.base_legal or payload.observaciones:
+        await db.execute(
+            sql_update(PeriodoServicio)
+            .where(PeriodoServicio.id == periodo_id)
+            .values(base_legal=payload.base_legal, observaciones=payload.observaciones)
+        )
+
+    etiqueta = "Reincorporación" if payload.tipo_ingreso == "REINCORPORACION" else "Reingreso"
+    db.add(
+        MovimientoEstatus(
+            funcionario_id=funcionario_id,
+            tipo="REACTIVACION",
+            estatus_anterior=estatus_anterior,
+            estatus_nuevo="ACTIVO",
+            fecha_efectiva=payload.fecha_ingreso,
+            motivo=payload.motivo or etiqueta,
+            base_legal=payload.base_legal,
+            resolucion=payload.resolucion,
+            observaciones=payload.observaciones,
+            created_by=user.id,
+        )
+    )
+    await db.flush()
+
+    fila = (
+        await db.execute(
+            text(
+                "SELECT p.numero_periodo, f.estatus::text AS estatus, f.fecha_primer_ingreso "
+                "FROM personal.periodos_servicio p "
+                "JOIN personal.funcionarios f ON f.id = p.funcionario_id "
+                "WHERE p.id = :pid"
+            ).bindparams(pid=periodo_id)
+        )
+    ).one()
+    return {
+        "periodo_id": periodo_id,
+        "numero_periodo": fila.numero_periodo,
+        "fecha_ingreso": payload.fecha_ingreso.isoformat(),
+        "tipo_ingreso": payload.tipo_ingreso,
+        "estatus_anterior": estatus_anterior,
+        "estatus": fila.estatus,
+        "fecha_primer_ingreso": (
+            fila.fecha_primer_ingreso.isoformat() if fila.fecha_primer_ingreso else None
+        ),
     }
 
 
