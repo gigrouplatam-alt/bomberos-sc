@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from bomberos_api import __version__
 from bomberos_api.config import get_settings
+from bomberos_api.core.admin_inicial import preparar_administrador_inicial
 from bomberos_api.core.errors import register_exception_handlers
 from bomberos_api.core.middleware import (
     RequestLogMiddleware,
@@ -39,6 +40,10 @@ async def lifespan(app: FastAPI):
     log = get_logger("startup")
     log.info("startup", version=__version__, env=get_settings().app_env)
     get_engine()  # inicializa pool
+    # Crea la cuenta de administración inicial si la BD no tiene ninguna (a
+    # partir de BOOTSTRAP_ADMIN_PASSWORD); sin ella y sin administrador, la
+    # API no arranca. Con un administrador existente no toca nada.
+    await preparar_administrador_inicial()
     yield
     await dispose_engine()
     log.info("shutdown")

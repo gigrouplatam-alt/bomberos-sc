@@ -526,25 +526,13 @@ VALUES ('2.0.0', 'Esquema inicial — rediseño completo desde Visual Basic lega
 ON CONFLICT DO NOTHING;
 
 -- Usuario administrador inicial
--- Password: Admin#2026* (bcrypt round 12). CAMBIAR EN PRIMER LOGIN.
--- Hash generado con: SELECT crypt('Admin#2026*', gen_salt('bf', 12));
-INSERT INTO seguridad.usuarios
-    (usuario, password_hash, nombre_completo, correo, debe_cambiar_password)
-VALUES (
-    'admin',
-    crypt('Admin#2026*', gen_salt('bf', 12)),
-    'Administrador del Sistema',
-    'admin@bomberoscaracas.gob.ve',
-    TRUE
-)
-ON CONFLICT (usuario) DO NOTHING;
-
--- Asignar rol ADMIN al usuario admin
-INSERT INTO seguridad.usuario_roles (usuario_id, rol_id)
-SELECT u.id, r.id
-FROM seguridad.usuarios u, seguridad.roles r
-WHERE u.usuario = 'admin' AND r.codigo = 'ADMIN'
-ON CONFLICT DO NOTHING;
+-- Este script NO crea ninguna cuenta: el repositorio es público y una
+-- contraseña escrita aquí sería conocida por cualquiera. La cuenta inicial la
+-- crea la API al arrancar, solo si no existe ningún usuario con rol ADMIN, a
+-- partir de la variable de entorno BOOTSTRAP_ADMIN_PASSWORD (y opcionalmente
+-- BOOTSTRAP_ADMIN_USER y BOOTSTRAP_ADMIN_EMAIL), con el cambio de contraseña
+-- obligatorio en el primer inicio de sesión. Ver docs/INSTALACION_LOCAL.md.
+-- En una base ya instalada, volver a ejecutar este script no toca las cuentas.
 
 -- Mensaje final
 DO $$
@@ -556,7 +544,7 @@ BEGIN
     RAISE NOTICE '         carrera, equipo, beneficios, vivienda,';
     RAISE NOTICE '         egresos, documentos, seguridad, aud, sys)';
     RAISE NOTICE '----------------------------------------------------';
-    RAISE NOTICE 'Usuario inicial: admin';
-    RAISE NOTICE 'Password: Admin#2026*  ← CAMBIAR EN PRIMER LOGIN';
+    RAISE NOTICE 'Cuenta inicial: la crea la API al arrancar a partir de';
+    RAISE NOTICE 'BOOTSTRAP_ADMIN_PASSWORD (cambio obligatorio al entrar)';
     RAISE NOTICE '====================================================';
 END $$;

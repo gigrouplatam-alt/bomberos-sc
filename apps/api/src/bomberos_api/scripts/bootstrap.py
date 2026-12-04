@@ -1,25 +1,23 @@
-"""Bootstrap idempotente para producción.
+"""Bootstrap idempotente para el contenedor de la API.
 
-Aplica los .sql en sql/ si la BD está vacía y crea (o actualiza) un usuario
-ADMIN inicial leyendo BOOTSTRAP_ADMIN_USER, BOOTSTRAP_ADMIN_PASSWORD,
-BOOTSTRAP_ADMIN_EMAIL del entorno. Si BOOTSTRAP_ADMIN_PASSWORD no está
-seteada, omite la creación del usuario y solo aplica los SQL pendientes.
+Aplica los .sql en sql/ si la BD está vacía. Es seguro correr en cada
+arranque: detecta si los esquemas ya existen antes de aplicar los SQL.
 
-Es seguro correr en cada arranque: detecta si los esquemas ya existen
-antes de aplicar los SQL.
+La cuenta de administración inicial NO se crea aquí: la crea la propia API al
+arrancar (core/admin_inicial.py) a partir de BOOTSTRAP_ADMIN_PASSWORD, solo si
+no existe ningún administrador, y nunca modifica cuentas existentes. Antes este
+script restablecía la contraseña del administrador en cada arranque.
 """
 
 from __future__ import annotations
 
 import asyncio
-import os
 import sys
 from pathlib import Path
 
 import asyncpg
 
 from bomberos_api.config import get_settings
-from bomberos_api.core.security import hash_password
 
 _HERE = Path(__file__).resolve()
 # bootstrap.py: src/bomberos_api/scripts/bootstrap.py
@@ -98,71 +96,9 @@ async def _apply_sql_files(conn: asyncpg.Connection, sql_dir: Path) -> list[str]
         ) as e:
             print(f"[bootstrap] {path.name} parcialmente aplicado (ignorado): {type(e).__name__}: {str(e)[:200]}")
         except Exception as e:
-            # No abortamos — queremos llegar a _ensure_admin_user igual.
+            # No abortamos: se intenta aplicar el resto de los archivos.
             print(f"[bootstrap] {path.name} ERROR (continuando): {type(e).__name__}: {str(e)[:200]}")
     return applied
-
-
-async def _ensure_admin_user(conn: asyncpg.Connection) -> None:
-    user = os.environ.get("BOOTSTRAP_ADMIN_USER", "admin")
-    pwd = os.environ.get("BOOTSTRAP_ADMIN_PASSWORD")
-    email = os.environ.get("BOOTSTRAP_ADMIN_EMAIL", "admin@bomberos.local")
-    if not pwd:
-        print("[bootstrap] BOOTSTRAP_ADMIN_PASSWORD no seteada; omitiendo seed de admin")
-        return
-
-    pwd_hash = hash_password(pwd)
-    existing_id = await conn.fetchval(
-        "SELECT id FROM seguridad.usuarios WHERE usuario = $1", user
-    )
-    if existing_id:
-        await conn.execute(
-            """UPDATE seguridad.usuarios
-                  SET password_hash = $1,
-                      activo = TRUE,
-                      bloqueado = FALSE,
-                      intentos_fallidos = 0,
-                      debe_cambiar_password = TRUE
-                WHERE id = $2""",
-            pwd_hash,
-            existing_id,
-        )
-        usuario_id = existing_id
-        print(f"[bootstrap] password reseteada para usuario '{user}'")
-    else:
-        usuario_id = await conn.fetchval(
-            """INSERT INTO seguridad.usuarios
-                   (usuario, nombre_completo, correo, password_hash,
-                    activo, debe_cambiar_password)
-               VALUES ($1, $2, $3, $4, TRUE, TRUE)
-               RETURNING id""",
-            user,
-            "Administrador inicial",
-            email,
-            pwd_hash,
-        )
-        print(f"[bootstrap] usuario '{user}' creado (id={usuario_id})")
-
-    rol_admin = await conn.fetchval(
-        "SELECT id FROM seguridad.roles WHERE codigo = 'ADMIN'"
-    )
-    if not rol_admin:
-        await conn.execute(
-            "INSERT INTO seguridad.roles (codigo, nombre, descripcion) "
-            "VALUES ('ADMIN', 'Administrador', 'Acceso total')"
-        )
-        rol_admin = await conn.fetchval(
-            "SELECT id FROM seguridad.roles WHERE codigo = 'ADMIN'"
-        )
-
-    await conn.execute(
-        """INSERT INTO seguridad.usuario_roles (usuario_id, rol_id)
-           VALUES ($1, $2)
-           ON CONFLICT DO NOTHING""",
-        usuario_id,
-        rol_admin,
-    )
-    print("[bootstrap] rol ADMIN asignado")
 
 
 async def main() -> int:
@@ -173,7 +109,7 @@ async def main() -> int:
     print(f"[bootstrap] conectando a {dsn.split('@')[-1]}")
     conn = await asyncpg.connect(dsn)
     try:
-        # SQL files es best-effort — si falla algo continuamos al admin.
+        # Best-effort: si un archivo falla se informa y se sigue con el resto.
         try:
             applied = await _apply_sql_files(conn, sql_dir)
             if applied:
@@ -182,12 +118,6 @@ async def main() -> int:
                 print("[bootstrap] no se aplicaron SQL nuevos")
         except Exception as e:
             print(f"[bootstrap] _apply_sql_files falló (continuando): {type(e).__name__}: {e}")
-        # Crítico: siempre intentar resetear admin. Si esto falla, no podemos login.
-        try:
-            await _ensure_admin_user(conn)
-        except Exception as e:
-            print(f"[bootstrap] _ensure_admin_user falló: {type(e).__name__}: {e}")
-            raise
     finally:
         await conn.close()
     print("[bootstrap] OK")
