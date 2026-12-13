@@ -1,148 +1,140 @@
-# Sistema Bomberos Caracas
+# Sistema de información integral para la gestión de recursos humanos
 
-Rediseño integral del sistema del Cuerpo de Bomberos del Distrito Capital,
-migrando desde el sistema legacy en Visual Basic + SQL Server
-(`PERSONALINTEGRADA`, ~230 tablas) hacia un stack moderno:
+Sistema web para la gestión del personal, con el Cuerpo de Bomberos del Distrito
+Capital (CBDC) como caso de estudio. Sustituye a la aplicación anterior de la
+sede central y a las hojas de cálculo del resto de las dependencias.
 
-- **BD:** PostgreSQL 16+ (~85 tablas, 15 schemas)
-- **API:** FastAPI 0.115 + SQLAlchemy 2 + asyncpg
-- **Frontend:** Next.js 14 + TypeScript (próximamente)
-- **Infra:** Docker Compose, reverse proxy con TLS, SIEM/audit centralizado
+- **Base de datos:** PostgreSQL 16 — 148 tablas en 15 esquemas
+- **API:** FastAPI 0.115 + SQLAlchemy 2 + asyncpg — 295 endpoints en 16 routers
+- **Interfaz:** Next.js 14 + TypeScript — 60 páginas
+- **Empaquetado:** Docker Compose, cuatro contenedores (PostgreSQL, API, interfaz y Caddy)
 
-## Estructura (monorepo)
+Ambiente de certificación, con datos ficticios: https://bomberos.gigrouplatam.com
+
+## Estructura del repositorio
 
 ```
-sql/                       Esquema PostgreSQL — fuente de verdad de la BD
-  01_base.sql              Extensiones, schemas, ENUMs, catálogos, geo, org, seguridad
-  02_dominio.sql           Personal, identidad, salud, ops, carrera, equipo, beneficios...
-  03_funciones_vistas.sql  Funciones, triggers, vistas, SPs, sincronización
-  04_seed.sql              Datos iniciales
-  99_run_all.sql           Orquestador
+sql/                       Esquema de la base de datos (fuente de verdad)
+  01_base.sql              Extensiones, esquemas, tipos, catálogos, geografía, organización, seguridad
+  02_dominio.sql           Personal, salud, operaciones, carrera, dotación, beneficios, egresos
+  03_funciones_vistas.sql  Funciones, disparadores y vistas
+  04_seed.sql              Datos iniciales (catálogos, roles y módulos)
+  05 … 14                  Cambios posteriores, en orden
+  99_run_all.sql           Ejecuta todos los anteriores en orden
 
 apps/
-  api/                     Backend FastAPI (ver apps/api/README.md)
-  web/                     Frontend (próximamente)
+  api/                     API FastAPI y sus pruebas (ver apps/api/README.md)
+  web/                     Interfaz Next.js (ver apps/web/README.md)
+  migration/               Herramienta de migración de datos `bomberos-migrate`
 
 docs/
-  ER.md                    Diagrama entidad-relación (Mermaid)
-  schema.dbml              DBML para dbdiagram.io
+  ER.md                    Modelo de datos: diagramas
+  diagramas/               Imágenes de los diagramas
+  schema.dbml              Esquema completo para dbdiagram.io
+  INSTALACION_LOCAL.md     Guía de instalación
+  SECURITY.md              Revisión de seguridad
 
-docker-compose.yml         Stack local (Postgres + API)
+docker-compose.yml         Paquete de cuatro contenedores
 ```
 
-## Diagrama Entidad-Relación
+## Modelo de datos
 
-- **GitHub nativo:** abre [`docs/ER.md`](./docs/ER.md) — se renderiza automáticamente.
-- **Interactivo:** copia [`docs/schema.dbml`](./docs/schema.dbml) y pégalo en
-  https://dbdiagram.io/d (File → Import → DBML). Permite zoom, pan y exportar a PNG/PDF.
+- **Diagramas:** [`docs/ER.md`](./docs/ER.md) reúne el modelo conceptual del sistema,
+  el modelo entidad-relación en notación de Chen y el modelo lógico.
+- **Vista interactiva:** importe [`docs/schema.dbml`](./docs/schema.dbml) en
+  https://dbdiagram.io/d (File → Import → DBML).
 
-## Schemas (15)
+![Modelo lógico general](./docs/diagramas/er_general.png)
 
-| Schema       | Descripción                                              |
-|--------------|----------------------------------------------------------|
-| `core`       | Catálogos compartidos (jerarquías, cargos, etc.)         |
-| `geo`        | Estados, municipios, parroquias                          |
-| `org`        | Zonas, estaciones, áreas, divisiones, dependencias       |
-| `personal`   | Funcionarios, identidad país, períodos de servicio       |
-| `salud`      | Reposos, diagnósticos, médicos, lesiones, HCM            |
-| `ops`        | Guardias, permisos, vacaciones, comisiones, faltas       |
-| `carrera`    | Ascensos, evaluaciones, cursos, condecoraciones, méritos |
-| `equipo`     | Protección, uniformes, radios                            |
-| `beneficios` | Ayudas económicas, control de entrega                    |
-| `vivienda`   | Programas habitacionales, refugios, casos sociales       |
-| `egresos`    | Pre-jubilados, jubilados, fallecimientos                 |
-| `documentos` | Acervo personal, oficios, actas, firmas autorizadas      |
-| `seguridad`  | Usuarios, roles, módulos, permisos, sesiones             |
-| `aud`        | Auditoría genérica (JSONB)                               |
-| `sys`        | Parámetros, versiones, feriados                          |
+## Esquemas (15)
 
-## Decisiones clave
+| Esquema      | Tablas | Contenido                                                 |
+|--------------|-------:|-----------------------------------------------------------|
+| `core`       | 29 | Catálogos compartidos (jerarquías, cargos, estatus)           |
+| `personal`   | 22 | Empleados, identidad, períodos de servicio e históricos       |
+| `equipo`     | 16 | Equipo de protección, uniformes y radios                      |
+| `ops`        | 13 | Guardias, permisos, vacaciones, comisiones y faltas           |
+| `carrera`    | 12 | Ascensos, evaluaciones, cursos, reconocimientos y méritos     |
+| `salud`      | 11 | Reposos, diagnósticos, médicos y lesiones                     |
+| `seguridad`  | 10 | Usuarios, roles, módulos, permisos y sesiones                 |
+| `org`        |  7 | Zonas, estaciones, áreas, divisiones y dependencias           |
+| `documentos` |  6 | Expediente documental, actas y firmas autorizadas             |
+| `beneficios` |  5 | Ayudas económicas y entregas                                  |
+| `vivienda`   |  5 | Programas habitacionales y casos sociales                     |
+| `egresos`    |  4 | Prejubilados, jubilados y fallecimientos                      |
+| `geo`        |  3 | Estados, municipios y parroquias                              |
+| `sys`        |  3 | Parámetros, versiones y feriados                              |
+| `aud`        |  2 | Bitácora de accesos y de cambios                              |
 
-- **PostgreSQL 16+** con extensiones `pgcrypto`, `citext`, `pg_trgm`, `unaccent`, `btree_gist`.
-- **PK surrogate** `BIGINT IDENTITY` + `UNIQUE(nacionalidad, cedula)` en funcionarios.
-- **Períodos de servicio** (`personal.periodos_servicio`) para soportar múltiples
-  ingresos/egresos/reingresos por funcionario; `funcionarios.fecha_primer_ingreso` se
-  mantiene inmutable.
-- **Históricos efectivo-datados** para condición, número de equipo, jerarquía y
-  ubicación administrativa con `EXCLUDE` constraints temporales.
-- **Cuentas bancarias y licencias de conducir** como tablas con `es_actual` (índice
-  único parcial) para trackear renovaciones / cambios.
-- **Identidad país conservada**: `carnets`, `carnets_vehiculo`, `historico_carnets`,
-  `registro_votacion`, `hogares_patria`, `gdc_habitacional`.
-- **Auditoría única** vía `aud.log_cambios` con JSONB diffs y trigger automático
-  aplicado a todas las tablas de dominio.
-- **`pg_trgm` + GIN** para búsqueda fuzzy de nombres y diagnósticos.
-- **Triggers de sincronización** mantienen los snapshots en `funcionarios` (estatus,
-  numero_equipo, condicion_id) consistentes con sus tablas históricas.
+## Decisiones de diseño
 
-## Instalación rápida (Docker)
+- **PostgreSQL 16** con las extensiones `pgcrypto`, `citext`, `pg_trgm`, `unaccent` y `btree_gist`.
+- **Clave sustituta** `BIGINT IDENTITY` y unicidad de `(nacionalidad, cedula)` en los empleados.
+- **Períodos de servicio** (`personal.periodos_servicio`) para registrar ingresos, egresos
+  y reingresos; la fecha de primer ingreso no cambia.
+- **Históricos con vigencia** para la jerarquía y la ubicación, con restricciones de
+  exclusión temporal (`EXCLUDE`) que impiden períodos solapados.
+- **Auditoría por disparadores** en `aud.log_cambios`, que guarda en JSONB la diferencia
+  de cada cambio y excluye las columnas sensibles.
+- **Borrado lógico** con papelera en las tablas del expediente.
+- **Búsqueda por coincidencia parcial** de nombres con `pg_trgm` e índices GIN.
+
+## Seguridad
+
+- Contraseñas con bcrypt y tokens JWT de acceso y de refresco.
+- Bloqueo de la cuenta tras cinco intentos fallidos.
+- Cambio obligatorio de la contraseña en el primer inicio de sesión, impuesto por la API.
+- Control de acceso por 10 roles, matriz de permisos por módulo y por recurso, y ámbitos
+  por zona y estación.
+- Bitácora de accesos (`aud.log_accesos`) y de cambios (`aud.log_cambios`).
+- Detalle en [`docs/SECURITY.md`](./docs/SECURITY.md) y [`apps/api/README.md`](./apps/api/README.md).
+
+## Instalación
+
+Requisitos: PostgreSQL 16, Python 3.11 o superior y Node.js 18.17 o superior; o bien
+Docker con Docker Compose. Los pasos completos están en
+[`docs/INSTALACION_LOCAL.md`](./docs/INSTALACION_LOCAL.md).
+
+Con Docker:
 
 ```powershell
 $env:JWT_SECRET_KEY = (python -c "import secrets; print(secrets.token_urlsafe(64))")
 $env:BOOTSTRAP_ADMIN_PASSWORD = "<contraseña inicial que usted elige>"
-docker compose up -d postgres
-psql -h localhost -U postgres -d bomberos_caracas -f sql/99_run_all.sql
-docker compose up -d api
+docker compose up -d --build
 ```
 
-- API: http://localhost:8000/docs
-- Login inicial: `admin` (o `BOOTSTRAP_ADMIN_USER`) con la contraseña de
-  `BOOTSTRAP_ADMIN_PASSWORD`. El repositorio no trae ninguna contraseña: la
-  API crea esa cuenta al arrancar si no existe ningún administrador y exige
-  cambiarla en el primer inicio de sesión (la API rechaza todo lo demás con
-  403 hasta entonces). Detalle en [`docs/INSTALACION_LOCAL.md`](./docs/INSTALACION_LOCAL.md).
+El repositorio no trae ninguna contraseña. La API crea la cuenta de administración al
+arrancar, sólo si no existe ningún administrador, con la contraseña de
+`BOOTSTRAP_ADMIN_PASSWORD`, y exige cambiarla en el primer inicio de sesión.
 
-## Seguridad (resumen)
+La documentación de la API (OpenAPI) queda en `http://localhost:8000/docs`.
 
-- Credenciales con bcrypt 12 rounds, JWT access (30 min) + refresh (7 días) con rotación
-- Bloqueo automático tras 5 intentos fallidos
-- Auditoría completa: `aud.log_accesos` (autenticación) + `aud.log_cambios` (datos, JSONB diff)
-- Cabeceras OWASP, CORS whitelist, rate-limit, sin docs en producción
-- Roles + scopes (zona/estación) preparados para Row-Level Security
-- Detalle completo en [`apps/api/README.md`](./apps/api/README.md)
+## Pruebas
+
+```bash
+cd apps/api
+python -m pytest
+```
+
+La suite tiene 102 pruebas automatizadas, 36 unitarias y 66 de integración contra
+PostgreSQL. La integración continua (GitHub Actions) las ejecuta en cada cambio, junto
+con la construcción de la interfaz y de las imágenes de Docker.
+
+## Migración de datos
+
+`apps/migration` contiene la herramienta `bomberos-migrate`, que traslada sólo los datos
+de la aplicación anterior, acotados a una zona, y valida el origen contra el destino.
+Incluye una réplica demostrativa con datos ficticios (`demo_legacy/`); ver
+[`apps/migration/README.md`](./apps/migration/README.md).
 
 ## Estado
 
 | Componente | Estado |
 |---|---|
-| Esquema BD v2.0.0 (PostgreSQL, 15 schemas, ~85 tablas) | ✅ completo |
-| Diagramas ER (Mermaid) + DBML (dbdiagram.io) | ✅ completo |
-| API FastAPI v0.2 (~60 endpoints, 11 routers) | ✅ completo |
-| Frontend Next.js v0.1 (login + dashboard + 4 módulos) | ✅ scaffolding |
-| Datos demo (carga + limpieza) | ✅ scripts SQL listos |
-| CI / GitHub Actions (lint + tests) | ✅ |
-| Devcontainer (Codespaces ready) | ✅ |
-| Documentación pública (Swagger UI estático) | ✅ archivos en `docs/api/` |
-| Migración legacy → nueva (BD legacy disponible Lunes) | ⏳ scaffolding en `apps/migration/` |
-| Frontend de módulos restantes (carrera, equipo, etc.) | ⏳ |
-| MFA TOTP / Redis revocation | ⏳ |
-
-## Vista rápida de la API documentada
-
-Como GitHub Pages no soporta repos privados en plan free, la documentación
-estática se sirve abriendo localmente o desde otro hosting:
-
-```bash
-# Local — abre el archivo directamente
-start docs/api/index.html        # Windows
-xdg-open docs/api/index.html     # Linux
-
-# O desde un servidor estático
-cd docs && python -m http.server 8080
-# → http://localhost:8080/api/   (Swagger UI)
-# → http://localhost:8080/api/redoc.html  (ReDoc)
-```
-
-Para hosting público (sin pagar GitHub Pro): conectar el repo a **Vercel**
-o **Cloudflare Pages** — soportan repos privados gratis. Ver
-[`docs/PENDING.md`](./docs/PENDING.md).
-
-## Datos demo
-
-```bash
-# Carga 50 funcionarios + reposos + vacaciones + guardias ficticios
-psql -d bomberos_caracas -f sql/demo_data.sql
-
-# Limpia todo lo identificable como demo (apellido = '%DEMO')
-psql -d bomberos_caracas -f sql/demo_data_clean.sql
-```
+| Base de datos: 148 tablas en 15 esquemas | Completo |
+| API: 295 endpoints en 16 routers | Completo |
+| Interfaz: 60 páginas | Completo |
+| Pruebas automatizadas: 102 | Aprobadas |
+| Integración continua | Activa |
+| Migración demostrativa de una zona | Ejecutada y validada |
+| Ambiente de certificación | En línea |

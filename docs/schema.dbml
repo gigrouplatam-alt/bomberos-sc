@@ -1,200 +1,219 @@
-// =============================================================================
-// CUERPO DE BOMBEROS DE CARACAS — Modelo de datos en DBML
-// Para visualizar:  https://dbdiagram.io/d  →  File → Import → DBML
-// Fuente de verdad: ../sql/01_base.sql + ../sql/02_dominio.sql
-// =============================================================================
+// Esquema real de la base de datos del CBDC, generado automáticamente desde
+// los scripts DDL sql/01..14 (orden de 99_run_all.sql) por extraer_esquema.py + gen_dbml.py.
+// 148 tablas, 15 esquemas, 1426 columnas, 257 claves foráneas, 10 tipos enumerados.
 
-Project bomberos_caracas {
+Project bomberos_cbdc {
   database_type: 'PostgreSQL'
-  Note: 'Sistema integrado del Cuerpo de Bomberos del Distrito Capital. v2.0.0'
+  Note: 'Generado desde DDL: 148 tablas, 257 FK'
 }
 
-// =============================================================================
-// ENUMS
-// =============================================================================
-Enum estatus_funcionario {
-  ACTIVO
-  REPOSO
-  COMISION
-  PRE_JUBILADO
-  JUBILADO
-  EGRESADO
-  FALLECIDO
-  SUSPENDIDO
-  BAJA_DESHONROSA
-  PERMISO_LARGO
+Enum core.estatus_funcionario {
+  "ACTIVO"
+  "REPOSO"
+  "COMISION"
+  "PRE_JUBILADO"
+  "JUBILADO"
+  "EGRESADO"
+  "FALLECIDO"
+  "SUSPENDIDO"
+  "BAJA_DESHONROSA"
+  "PERMISO_LARGO"
 }
 
-Enum tipo_personal {
-  BOMBERO
-  BOMBERO_VOLUNTARIO
-  OBRERO
-  EMPLEADO
-  CONTRATADO
-  PASANTE
+Enum core.tipo_personal {
+  "BOMBERO"
+  "BOMBERO_VOLUNTARIO"
+  "OBRERO"
+  "EMPLEADO"
+  "CONTRATADO"
+  "PASANTE"
 }
 
-Enum estatus_solicitud {
-  PENDIENTE
-  EN_PROCESO
-  APROBADO
-  RECHAZADO
-  ARCHIVADO
-  PAGADO
-  ENTREGADO
-  ANULADO
+Enum core.sexo_t {
+  "M"
+  "F"
 }
 
-Enum tipo_actividad {
-  CULTURAL
-  DEPORTIVA
-  MUSICAL
-  CIENTIFICA
-  LABORAL
-  ACADEMICA
+Enum core.operacion_audit {
+  "I"
+  "U"
+  "D"
 }
 
-Enum tipo_movimiento_inventario {
-  INGRESO
-  EGRESO
-  AJUSTE
-  TRANSFERENCIA
-  BAJA
-  DEVOLUCION
+Enum core.estatus_solicitud {
+  "PENDIENTE"
+  "EN_PROCESO"
+  "APROBADO"
+  "RECHAZADO"
+  "ARCHIVADO"
+  "PAGADO"
+  "ENTREGADO"
+  "ANULADO"
 }
 
-Enum tipo_evento_acceso {
-  LOGIN
-  LOGOUT
-  LOGIN_FALLIDO
-  BLOQUEO
-  CAMBIO_PASSWORD
-  PASSWORD_RESET
+Enum core.tipo_actividad {
+  "CULTURAL"
+  "DEPORTIVA"
+  "MUSICAL"
+  "CIENTIFICA"
+  "LABORAL"
+  "ACADEMICA"
 }
 
-Enum operacion_audit {
-  I
-  U
-  D
+Enum core.tipo_movimiento_inventario {
+  "INGRESO"
+  "EGRESO"
+  "AJUSTE"
+  "TRANSFERENCIA"
+  "BAJA"
+  "DEVOLUCION"
 }
 
-// =============================================================================
-// CORE — catálogos compartidos
-// =============================================================================
+Enum core.tipo_evento_acceso {
+  "LOGIN"
+  "LOGOUT"
+  "LOGIN_FALLIDO"
+  "BLOQUEO"
+  "CAMBIO_PASSWORD"
+  "PASSWORD_RESET"
+}
+
+Enum seguridad.tipo_recurso_permiso {
+  "seccion_ficha"
+  "sidebar"
+  "accion_panel"
+}
+
+Enum seguridad.nivel_acceso_recurso {
+  "edit"
+  "view"
+  "none"
+}
+
 Table core.estados_civiles {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 }
 
 Table core.grupos_sanguineos {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
+  activo boolean [not null, default: true]
 }
 
 Table core.niveles_educativos {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
-  orden smallint [default: 0]
+  orden smallint [not null, default: 0]
+  activo boolean [not null, default: true]
 }
 
 Table core.tipos_nivel_educativo {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
 }
 
 Table core.especialidades {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
   descripcion text
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 }
 
 Table core.jerarquias {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
   nombre_corto text
-  orden smallint [default: 0]
-  es_oficial boolean
-  es_tropa boolean
-  es_estado_mayor boolean
-  activo boolean [default: true]
+  orden smallint [not null, default: 0]
+  es_oficial boolean [not null, default: false]
+  es_tropa boolean [not null, default: false]
+  es_estado_mayor boolean [not null, default: false]
+  activo boolean [not null, default: true]
 }
 
 Table core.cargos {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
-  es_jefatura boolean
-  activo boolean [default: true]
+  descripcion text
+  es_jefatura boolean [not null, default: false]
+  activo boolean [not null, default: true]
 }
 
 Table core.condiciones {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 }
 
 Table core.tipos_reposo {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
   dias_max smallint
-  requiere_diagnostico boolean
+  requiere_diagnostico boolean [not null, default: true]
+  activo boolean [not null, default: true]
 }
 
 Table core.tipos_solicitud {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
+  descripcion text
   monto_max numeric(15,2)
+  activo boolean [not null, default: true]
 }
 
 Table core.tipos_documento {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
+  plantilla_url text
+  activo boolean [not null, default: true]
 }
 
 Table core.tipos_carnet {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
+  activo boolean [not null, default: true]
 }
 
 Table core.tipos_licencia {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
+  activo boolean [not null, default: true]
 }
 
 Table core.tipos_accidente {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
 }
 
 Table core.tallas {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
   grupo text [not null]
-  orden smallint
+  orden smallint [not null, default: 0]
 }
 
 Table core.bancos {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
   swift text
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 }
 
 Table core.proveedores {
@@ -202,8 +221,14 @@ Table core.proveedores {
   rif text [unique]
   razon_social text [not null]
   nombre_comercial text
+  direccion text
+  telefono text
+  correo citext
+  contacto text
   rubro text
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 }
 
 Table core.instituciones {
@@ -211,197 +236,211 @@ Table core.instituciones {
   codigo text [unique]
   nombre text [not null]
   siglas text
-  activo boolean [default: true]
+  direccion text
+  telefono text
+  correo citext
+  activo boolean [not null, default: true]
 }
 
-// =============================================================================
-// GEO
-// =============================================================================
 Table geo.estados {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
   capital text
 }
 
 Table geo.municipios {
   id int [pk, increment]
-  estado_id smallint [not null, ref: > geo.estados.id]
+  estado_id smallint [not null]
   codigo text [not null]
   nombre text [not null]
 
-  indexes { (estado_id, codigo) [unique] }
+  indexes {
+    (estado_id, codigo) [unique]
+  }
 }
 
 Table geo.parroquias {
   id int [pk, increment]
-  municipio_id int [not null, ref: > geo.municipios.id]
+  municipio_id int [not null]
   codigo text [not null]
   nombre text [not null]
 
-  indexes { (municipio_id, codigo) [unique] }
+  indexes {
+    (municipio_id, codigo) [unique]
+  }
 }
 
-// =============================================================================
-// ORG — estructura organizacional
-// =============================================================================
 Table org.zonas {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
-  activo boolean [default: true]
+  descripcion text
+  activo boolean [not null, default: true]
 }
 
 Table org.estaciones {
   id smallint [pk, increment]
-  zona_id smallint [not null, ref: > org.zonas.id]
-  parroquia_id int [ref: > geo.parroquias.id]
-  codigo text [unique, not null]
+  zona_id smallint [not null]
+  parroquia_id int
+  codigo text [not null, unique]
   nombre text [not null]
   nombre_corto text
   direccion text
+  telefono text
   latitud numeric(10,7)
   longitud numeric(10,7)
-  activa boolean [default: true]
+  activa boolean [not null, default: true]
 }
 
 Table org.divisiones {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 }
 
 Table org.areas {
   id smallint [pk, increment]
-  division_id smallint [ref: > org.divisiones.id]
-  codigo text [unique, not null]
+  division_id smallint
+  codigo text [not null, unique]
   nombre text [not null]
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 }
 
 Table org.dependencias {
   id smallint [pk, increment]
-  area_id smallint [ref: > org.areas.id]
-  codigo text [unique, not null]
+  area_id smallint
+  codigo text [not null, unique]
   nombre text [not null]
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 }
 
 Table org.areas_operativas {
-  area_id smallint [ref: > org.areas.id]
-  dependencia_id smallint [ref: > org.dependencias.id]
+  area_id smallint [not null]
+  dependencia_id smallint [not null]
 
-  indexes { (area_id, dependencia_id) [pk] }
+  indexes {
+    (area_id, dependencia_id) [pk]
+  }
 }
 
 Table org.jefes_area_zona {
   id bigint [pk, increment]
-  zona_id smallint [ref: > org.zonas.id]
-  area_id smallint [ref: > org.areas.id]
+  zona_id smallint
+  area_id smallint
   funcionario_id bigint [not null]
-  cargo_id smallint [ref: > core.cargos.id]
+  cargo_id smallint
   fecha_inicio date [not null]
   fecha_fin date
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 }
 
-// =============================================================================
-// SYS
-// =============================================================================
 Table sys.parametros {
   id int [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
   valor text [not null]
-  tipo_dato text
+  tipo_dato text [not null, default: 'string']
   descripcion text
-  editable boolean
-  sensible boolean
-  grupo text
+  editable boolean [not null, default: true]
+  sensible boolean [not null, default: false]
+  grupo text [not null, default: 'general']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 }
 
 Table sys.versiones {
   id bigint [pk, increment]
   version text [not null]
-  aplicada_at timestamptz
+  aplicada_at timestamptz [not null, default: `now()`]
   descripcion text
+  script_origen text
 }
 
 Table sys.feriados {
   id int [pk, increment]
   fecha date [not null]
   nombre text [not null]
-  es_nacional boolean
+  es_nacional boolean [not null, default: true]
+
+  indexes {
+    (fecha, nombre) [unique]
+  }
 }
 
-// =============================================================================
-// SEGURIDAD
-// =============================================================================
 Table seguridad.roles {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
   descripcion text
-  es_sistema boolean
-  activo boolean [default: true]
+  es_sistema boolean [not null, default: false]
+  activo boolean [not null, default: true]
 }
 
 Table seguridad.modulos {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
-  orden smallint
-  activo boolean [default: true]
+  descripcion text
+  icono text
+  orden smallint [not null, default: 0]
+  activo boolean [not null, default: true]
 }
 
 Table seguridad.rol_permisos {
-  rol_id smallint [ref: > seguridad.roles.id]
-  modulo_id smallint [ref: > seguridad.modulos.id]
-  puede_ver boolean
-  puede_crear boolean
-  puede_editar boolean
-  puede_eliminar boolean
-  puede_exportar boolean
-  puede_aprobar boolean
+  rol_id smallint [not null]
+  modulo_id smallint [not null]
+  puede_ver boolean [not null, default: false]
+  puede_crear boolean [not null, default: false]
+  puede_editar boolean [not null, default: false]
+  puede_eliminar boolean [not null, default: false]
+  puede_exportar boolean [not null, default: false]
+  puede_aprobar boolean [not null, default: false]
 
-  indexes { (rol_id, modulo_id) [pk] }
+  indexes {
+    (rol_id, modulo_id) [pk]
+  }
 }
 
 Table seguridad.usuarios {
   id bigint [pk, increment]
   funcionario_id bigint
-  usuario citext [unique, not null]
+  usuario citext [not null, unique]
   password_hash text [not null]
   nombre_completo text [not null]
   correo citext [unique]
-  activo boolean [default: true]
-  bloqueado boolean
+  activo boolean [not null, default: true]
+  bloqueado boolean [not null, default: false]
   motivo_bloqueo text
-  intentos_fallidos smallint
-  debe_cambiar_password boolean
-  mfa_activo boolean
+  intentos_fallidos smallint [not null, default: 0]
+  debe_cambiar_password boolean [not null, default: true]
+  mfa_activo boolean [not null, default: false]
   mfa_secret text
   ultimo_acceso timestamptz
   ultimo_ip inet
-  created_at timestamptz
-  updated_at timestamptz
-  created_by bigint [ref: > seguridad.usuarios.id]
-  updated_by bigint [ref: > seguridad.usuarios.id]
+  token_recuperacion text
+  token_expira timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  created_by bigint
+  updated_by bigint
 }
 
 Table seguridad.usuario_roles {
-  usuario_id bigint [ref: > seguridad.usuarios.id]
-  rol_id smallint [ref: > seguridad.roles.id]
-  asignado_at timestamptz
-  asignado_por bigint [ref: > seguridad.usuarios.id]
+  usuario_id bigint [not null]
+  rol_id smallint [not null]
+  asignado_at timestamptz [not null, default: `now()`]
+  asignado_por bigint
 
-  indexes { (usuario_id, rol_id) [pk] }
+  indexes {
+    (usuario_id, rol_id) [pk]
+  }
 }
 
 Table seguridad.usuario_permisos {
-  usuario_id bigint [ref: > seguridad.usuarios.id]
-  modulo_id smallint [ref: > seguridad.modulos.id]
+  usuario_id bigint [not null]
+  modulo_id smallint [not null]
   puede_ver boolean
   puede_crear boolean
   puede_editar boolean
@@ -409,61 +448,61 @@ Table seguridad.usuario_permisos {
   puede_exportar boolean
   puede_aprobar boolean
 
-  indexes { (usuario_id, modulo_id) [pk] }
+  indexes {
+    (usuario_id, modulo_id) [pk]
+  }
 }
 
 Table seguridad.usuario_scopes {
   id bigint [pk, increment]
-  usuario_id bigint [not null, ref: > seguridad.usuarios.id]
-  zona_id smallint [ref: > org.zonas.id]
-  estacion_id smallint [ref: > org.estaciones.id]
-  division_id smallint [ref: > org.divisiones.id]
-  area_id smallint [ref: > org.areas.id]
+  usuario_id bigint [not null]
+  zona_id smallint
+  estacion_id smallint
+  division_id smallint
+  area_id smallint
 }
 
 Table seguridad.sesiones {
-  id uuid [pk]
-  usuario_id bigint [not null, ref: > seguridad.usuarios.id]
-  token_hash text [unique, not null]
+  id uuid [pk, default: `gen_random_uuid()`]
+  usuario_id bigint [not null]
+  token_hash text [not null, unique]
   ip inet
   user_agent text
-  creada_at timestamptz
-  expira_at timestamptz
+  creada_at timestamptz [not null, default: `now()`]
+  expira_at timestamptz [not null]
   cerrada_at timestamptz
+  motivo_cierre text
 }
 
-// =============================================================================
-// PERSONAL
-// =============================================================================
 Table personal.funcionarios {
   id bigint [pk, increment]
-  nacionalidad varchar(1) [not null, note: 'V o E']
+  nacionalidad char(1) [not null]
   cedula int [not null]
   rif text
   apellidos text [not null]
   nombres text [not null]
-  nombre_completo text [note: 'GENERATED']
+  nombre_completo text
   fecha_nacimiento date
-  sexo varchar(1)
-  estado_civil_id smallint [ref: > core.estados_civiles.id]
-  grupo_sanguineo_id smallint [ref: > core.grupos_sanguineos.id]
+  sexo core.sexo_t
+  estado_civil_id smallint
+  grupo_sanguineo_id smallint
   lugar_nacimiento text
-  pais_nacimiento text
-  tipo_personal tipo_personal
+  pais_nacimiento text [default: 'Venezuela']
+  tipo_personal core.tipo_personal [not null, default: 'BOMBERO']
   numero_empleado text [unique]
-  numero_equipo text [note: 'snapshot — historial en historico_numeros_equipo']
-  fecha_primer_ingreso date [note: 'inmutable; ciclos en periodos_servicio']
+  numero_equipo text
+  fecha_primer_ingreso date
   promocion text
-  estatus estatus_funcionario
-  condicion_id smallint [ref: > core.condiciones.id, note: 'snapshot — historial en historico_condiciones']
-  jerarquia_id smallint [ref: > core.jerarquias.id]
-  cargo_id smallint [ref: > core.cargos.id]
-  zona_id smallint [ref: > org.zonas.id]
-  estacion_id smallint [ref: > org.estaciones.id]
-  area_id smallint [ref: > org.areas.id]
-  dependencia_id smallint [ref: > org.dependencias.id]
-  division_id smallint [ref: > org.divisiones.id]
-  seccion varchar(1)
+  estatus core.estatus_funcionario [not null, default: 'ACTIVO']
+  condicion_id smallint
+  jerarquia_id smallint
+  cargo_id smallint
+  zona_id smallint
+  estacion_id smallint
+  area_id smallint
+  dependencia_id smallint
+  division_id smallint
+  seccion char(1)
   horario text
   telefono_habitacion text
   telefono_movil text
@@ -472,112 +511,54 @@ Table personal.funcionarios {
   persona_contacto text
   telefono_contacto text
   parentesco_contacto text
-  nivel_educativo_id smallint [ref: > core.niveles_educativos.id]
+  nivel_educativo_id smallint
   profesion text
-  especialidad_id smallint [ref: > core.especialidades.id]
-  iutb boolean
-  egresado_unes boolean
+  especialidad_id smallint
+  iutb boolean [not null, default: false]
+  egresado_unes boolean [not null, default: false]
   foto_url text
   huella_url text
   firma_url text
   merito numeric(5,2)
-  pre_jubilado boolean
-  es_voluntario boolean
+  pre_jubilado boolean [not null, default: false]
+  es_voluntario boolean [not null, default: false]
   observaciones text
-  created_at timestamptz
-  updated_at timestamptz
-  created_by bigint [ref: > seguridad.usuarios.id]
-  updated_by bigint [ref: > seguridad.usuarios.id]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  created_by bigint
+  updated_by bigint
+  metadata jsonb [default: `'{}'::jsonb`]
+  institucion_formadora_id smallint
+  licencia_conducir varchar(20)
+  fecha_egreso date
+  fecha_reintegro date
+  factor_sanguineo varchar(15)
+  fecha_este date
+  fecha_ingreso_gdf date
+  tipo_nacionalizacion varchar(40)
+  fecha_nacionalizacion date
+  numero_gaceta_nacionalizacion varchar(50)
+  pais_origen varchar(80)
+  idiomas varchar(200)
+  parentesco_contacto_id smallint
+  licencia_conducir_id smallint
+  tipo_nacionalizacion_id smallint
+  pais_origen_id smallint
+  pais_nacimiento_id smallint
+  seccion_id smallint
 
   indexes {
     (nacionalidad, cedula) [unique, name: 'funcionarios_cedula_uq']
-    apellidos
-    estatus
-    nombre_completo [name: 'gin_trgm']
   }
-}
-
-Ref: seguridad.usuarios.funcionario_id > personal.funcionarios.id
-Ref: org.jefes_area_zona.funcionario_id > personal.funcionarios.id
-
-Table personal.periodos_servicio {
-  id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  numero_periodo smallint [not null]
-  fecha_ingreso date [not null]
-  fecha_egreso date [note: 'NULL = activo']
-  tipo_ingreso text [note: 'INGRESO / REINGRESO / REINCORPORACION']
-  tipo_egreso text [note: 'RENUNCIA / DESPIDO / JUBILACION / etc.']
-  motivo text
-  base_legal text
-  numero_resolucion text
-  nro_memo text
-  fecha_notificacion date
-  fecha_efectiva_nomina date
-  pagaron_prestaciones boolean
-  monto_prestaciones numeric(15,2)
-  documento_url text
-  observaciones text
-  created_at timestamptz
-  updated_at timestamptz
-
-  indexes {
-    (funcionario_id, numero_periodo) [unique]
-    funcionario_id
-  }
-}
-
-Table personal.historico_condiciones {
-  id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  condicion_id smallint [not null, ref: > core.condiciones.id]
-  fecha_inicio date [not null]
-  fecha_fin date
-  motivo text
-  resolucion text
-  documento_url text
-}
-
-Table personal.historico_numeros_equipo {
-  id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  numero_equipo text [not null]
-  fecha_inicio date [not null]
-  fecha_fin date
-  motivo text
-}
-
-Table personal.cuentas_bancarias {
-  id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  banco_id smallint [not null, ref: > core.bancos.id]
-  numero_cuenta text [not null]
-  tipo_cuenta varchar(1)
-  titular text
-  es_actual boolean [default: true]
-  fecha_alta date
-  fecha_baja date
-}
-
-Table personal.licencias_conducir {
-  id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  tipo_licencia_id smallint [not null, ref: > core.tipos_licencia.id]
-  numero text
-  fecha_emision date [not null]
-  fecha_vence date
-  organismo text
-  es_actual boolean [default: true]
-  documento_url text
 }
 
 Table personal.direcciones {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  es_actual boolean
-  estado_id smallint [ref: > geo.estados.id]
-  municipio_id int [ref: > geo.municipios.id]
-  parroquia_id int [ref: > geo.parroquias.id]
+  funcionario_id bigint [not null]
+  es_actual boolean [not null, default: true]
+  estado_id smallint
+  municipio_id int
+  parroquia_id int
   sector text
   urbanizacion text
   calle text
@@ -591,78 +572,196 @@ Table personal.direcciones {
   longitud numeric(10,7)
   es_propia boolean
   es_alquilada boolean
-  fecha_registro date
+  fecha_registro date [not null, default: `CURRENT_DATE`]
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  tipo_vivienda_id smallint
+  tenencia_id smallint
+  damnificado boolean [not null, default: false]
+  damnificado_desde date
+  reside_alto_riesgo boolean [not null, default: false]
+  ayuda_economica boolean [not null, default: false]
+  deleted_at timestamptz
+  deleted_by bigint
+  delete_reason text
 }
 
 Table personal.carga_familiar {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null]
   parentesco text [not null]
-  nacionalidad varchar(1)
+  nacionalidad char(1)
   cedula int
   apellidos text [not null]
   nombres text [not null]
   fecha_nacimiento date
-  sexo varchar(1)
-  estado_civil_id smallint [ref: > core.estados_civiles.id]
-  nivel_educativo_id smallint [ref: > core.niveles_educativos.id]
-  estudia boolean
-  trabaja boolean
-  discapacidad boolean
-  es_beneficiario_hcm boolean
-  activo boolean [default: true]
-  fecha_inclusion date
+  sexo core.sexo_t
+  estado_civil_id smallint
+  nivel_educativo_id smallint
+  estudia boolean [not null, default: false]
+  institucion_estudio text
+  trabaja boolean [not null, default: false]
+  lugar_trabajo text
+  discapacidad boolean [not null, default: false]
+  detalle_discapacidad text
+  es_beneficiario_hcm boolean [not null, default: false]
+  activo boolean [not null, default: true]
+  fecha_inclusion date [not null, default: `CURRENT_DATE`]
   fecha_baja date
+  motivo_baja text
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  deleted_by bigint
+  delete_reason text
 }
 
 Table personal.educacion {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  nivel_id smallint [not null, ref: > core.niveles_educativos.id]
-  tipo_id smallint [ref: > core.tipos_nivel_educativo.id]
+  funcionario_id bigint [not null]
+  nivel_id smallint [not null]
+  tipo_id smallint
   titulo text
   institucion text
-  pais text
+  pais text [default: 'Venezuela']
   fecha_inicio date
   fecha_fin date
   fecha_titulo date
   documento_url text
+  created_at timestamptz [not null, default: `now()`]
 }
 
 Table personal.habilidades {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null]
   grupo text [not null]
   nombre text [not null]
   nivel text
-  certificado boolean
+  certificado boolean [not null, default: false]
+  documento_url text
+  deleted_at timestamptz
+  deleted_by bigint
+  delete_reason text
 }
 
 Table personal.actividades {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  tipo tipo_actividad
+  funcionario_id bigint [not null]
+  tipo core.tipo_actividad [not null]
   nombre text [not null]
   descripcion text
   institucion text
   fecha_inicio date
   fecha_fin date
+  nivel text
+  logros text
+  activo boolean [not null, default: true]
+  deleted_at timestamptz
+  deleted_by bigint
+  delete_reason text
 }
 
 Table personal.tiempo_admpublica {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null]
   institucion text [not null]
   cargo text
   fecha_inicio date [not null]
   fecha_fin date
   documento_url text
+  observaciones text
+  deleted_at timestamptz
+  deleted_by bigint
+  delete_reason text
+}
+
+Table personal.periodos_servicio {
+  id bigint [pk, increment]
+  funcionario_id bigint [not null]
+  numero_periodo smallint [not null]
+  fecha_ingreso date [not null]
+  fecha_egreso date
+  tipo_ingreso text
+  tipo_egreso text
+  motivo text
+  base_legal text
+  numero_resolucion text
+  nro_memo text
+  fecha_notificacion date
+  fecha_efectiva_nomina date
+  pagaron_prestaciones boolean
+  monto_prestaciones numeric(15,2)
+  documento_url text
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  created_by bigint
+  updated_by bigint
+
+  indexes {
+    (funcionario_id, numero_periodo) [unique]
+  }
+}
+
+Table personal.historico_condiciones {
+  id bigint [pk, increment]
+  funcionario_id bigint [not null]
+  condicion_id smallint [not null]
+  fecha_inicio date [not null]
+  fecha_fin date
+  motivo text
+  resolucion text
+  documento_url text
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table personal.historico_numeros_equipo {
+  id bigint [pk, increment]
+  funcionario_id bigint [not null]
+  numero_equipo text [not null]
+  fecha_inicio date [not null]
+  fecha_fin date
+  motivo text
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table personal.cuentas_bancarias {
+  id bigint [pk, increment]
+  funcionario_id bigint [not null]
+  banco_id smallint [not null]
+  numero_cuenta text [not null]
+  tipo_cuenta char(1)
+  titular text
+  es_actual boolean [not null, default: true]
+  fecha_alta date [not null, default: `CURRENT_DATE`]
+  fecha_baja date
+  motivo_baja text
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table personal.licencias_conducir {
+  id bigint [pk, increment]
+  funcionario_id bigint [not null]
+  tipo_licencia_id smallint [not null]
+  numero text
+  fecha_emision date [not null]
+  fecha_vence date
+  organismo text [default: 'INTT']
+  es_actual boolean [not null, default: true]
+  documento_url text
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
 }
 
 Table personal.carnets {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  tipo_carnet_id smallint [not null, ref: > core.tipos_carnet.id]
+  funcionario_id bigint [not null]
+  tipo_carnet_id smallint [not null]
   numero text
   serial text
   codigo_qr text
@@ -670,22 +769,32 @@ Table personal.carnets {
   fecha_vence date
   organismo_emisor text
   documento_url text
-  activo boolean [default: true]
+  observaciones text
+  activo boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  deleted_by bigint
+  delete_reason text
+
+  indexes {
+    (funcionario_id, tipo_carnet_id, numero) [unique]
+  }
 }
 
 Table personal.historico_carnets {
   id bigint [pk, increment]
-  carnet_id bigint [not null, ref: > personal.carnets.id]
+  carnet_id bigint [not null]
   numero_anterior text
   numero_nuevo text
   motivo text
-  fecha date
-  usuario_id bigint [ref: > seguridad.usuarios.id]
+  fecha date [not null, default: `CURRENT_DATE`]
+  usuario_id bigint
 }
 
 Table personal.carnets_vehiculo {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null]
   placa text [not null]
   marca text
   modelo text
@@ -697,120 +806,141 @@ Table personal.carnets_vehiculo {
   fecha_emision date
   fecha_vence date
   documento_url text
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 }
 
 Table personal.registro_votacion {
   id bigint [pk, increment]
-  funcionario_id bigint [unique, not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null, unique]
   centro_electoral text
-  parroquia_id int [ref: > geo.parroquias.id]
-  municipio_id int [ref: > geo.municipios.id]
-  estado_id smallint [ref: > geo.estados.id]
+  parroquia_id int
+  municipio_id int
+  estado_id smallint
   mesa text
+  direccion_centro text
+  fecha_registro date
+  actualizado_at timestamptz [not null, default: `now()`]
 }
 
 Table personal.hogares_patria {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null]
   serial_carnet_patria text
   codigo_hogar text
   cantidad_personas smallint
   cantidad_menores smallint
   cantidad_adultos_mayores smallint
-  es_jefe_hogar boolean
+  es_jefe_hogar boolean [not null, default: false]
   recibe_clap boolean
   recibe_bono boolean
   direccion text
-  parroquia_id int [ref: > geo.parroquias.id]
+  parroquia_id int
   fecha_registro date
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 }
 
 Table personal.gdc_habitacional {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null]
   codigo_postulacion text
   programa text
   estado text
   proyecto text
-  parroquia_id int [ref: > geo.parroquias.id]
+  direccion_proyecto text
+  parroquia_id int
   fecha_postulacion date
   fecha_adjudicacion date
   fecha_entrega date
+  documento_url text
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
 }
 
 Table personal.historico_jerarquias {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  jerarquia_id smallint [not null, ref: > core.jerarquias.id]
+  funcionario_id bigint [not null]
+  jerarquia_id smallint [not null]
   fecha_inicio date [not null]
   fecha_fin date
   motivo text
   resolucion text
   documento_url text
+  created_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  deleted_by bigint
+  delete_reason text
 }
 
 Table personal.historico_ubicaciones {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  zona_id smallint [ref: > org.zonas.id]
-  estacion_id smallint [ref: > org.estaciones.id]
-  area_id smallint [ref: > org.areas.id]
-  dependencia_id smallint [ref: > org.dependencias.id]
-  division_id smallint [ref: > org.divisiones.id]
-  cargo_id smallint [ref: > core.cargos.id]
+  funcionario_id bigint [not null]
+  zona_id smallint
+  estacion_id smallint
+  area_id smallint
+  dependencia_id smallint
+  division_id smallint
+  cargo_id smallint
   fecha_inicio date [not null]
   fecha_fin date
   motivo text
   resolucion text
+  documento_url text
+  created_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  deleted_by bigint
+  delete_reason text
 }
 
 Table personal.postulados {
   id bigint [pk, increment]
-  nacionalidad varchar(1) [not null]
+  nacionalidad char(1) [not null]
   cedula int [not null]
   apellidos text [not null]
   nombres text [not null]
   fecha_nacimiento date
-  sexo varchar(1)
+  sexo core.sexo_t
   telefono text
   correo citext
   direccion text
-  nivel_educativo_id smallint [ref: > core.niveles_educativos.id]
-  fecha_postulacion date
-  estatus estatus_solicitud
+  nivel_educativo_id smallint
+  fecha_postulacion date [not null, default: `CURRENT_DATE`]
+  estatus core.estatus_solicitud [not null, default: 'PENDIENTE']
   promocion_destino text
   nota_examen_fisico numeric(5,2)
   nota_examen_medico numeric(5,2)
   nota_examen_psico numeric(5,2)
   nota_examen_acad numeric(5,2)
   aprobado boolean
-  funcionario_id bigint [ref: > personal.funcionarios.id]
+  funcionario_id bigint
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 
-  indexes { (nacionalidad, cedula) [unique] }
+  indexes {
+    (nacionalidad, cedula) [unique]
+  }
 }
 
-// =============================================================================
-// SALUD
-// =============================================================================
 Table salud.grupos_diagnosticos {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
 }
 
 Table salud.diagnosticos {
   id int [pk, increment]
   codigo_cie text [unique]
-  grupo_id smallint [ref: > salud.grupos_diagnosticos.id]
+  grupo_id smallint
   nombre text [not null]
   descripcion text
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 }
 
 Table salud.medicos {
   id bigint [pk, increment]
-  nacionalidad varchar(1)
+  nacionalidad char(1)
   cedula int
   apellidos text [not null]
   nombres text [not null]
@@ -820,9 +950,11 @@ Table salud.medicos {
   especialidad text
   telefono text
   correo citext
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 
-  indexes { (nacionalidad, cedula) [unique] }
+  indexes {
+    (nacionalidad, cedula) [unique]
+  }
 }
 
 Table salud.centros_medicos {
@@ -832,83 +964,92 @@ Table salud.centros_medicos {
   tipo text
   direccion text
   telefono text
-  parroquia_id int [ref: > geo.parroquias.id]
-  es_publico boolean
-  convenio_hcm boolean
-  activo boolean [default: true]
+  parroquia_id int
+  es_publico boolean [not null, default: true]
+  convenio_hcm boolean [not null, default: false]
+  activo boolean [not null, default: true]
 }
 
 Table salud.reposos {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  tipo_reposo_id smallint [not null, ref: > core.tipos_reposo.id]
-  diagnostico_id int [ref: > salud.diagnosticos.id]
+  funcionario_id bigint [not null]
+  tipo_reposo_id smallint [not null]
+  diagnostico_id int
   diagnostico_libre text
-  medico_id bigint [ref: > salud.medicos.id]
-  centro_medico_id bigint [ref: > salud.centros_medicos.id]
+  medico_id bigint
+  centro_medico_id bigint
   fecha_inicio date [not null]
   fecha_fin date [not null]
-  dias smallint [note: 'GENERATED']
+  dias smallint
   folio text
   documento_url text
-  es_continuacion boolean
-  reposo_padre_id bigint [ref: > salud.reposos.id]
-  anulado boolean
+  es_continuacion boolean [not null, default: false]
+  reposo_padre_id bigint
+  anulado boolean [not null, default: false]
   motivo_anulacion text
   observaciones text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  created_by bigint
+  metadata jsonb [default: `'{}'::jsonb`]
 }
 
 Table salud.recurrencias {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  diagnostico_id int [ref: > salud.diagnosticos.id]
-  cantidad_episodios smallint
-  total_dias int
+  funcionario_id bigint [not null]
+  diagnostico_id int
+  cantidad_episodios smallint [not null]
+  total_dias int [not null]
   primer_episodio date
   ultimo_episodio date
+  observaciones text
+  actualizado_at timestamptz [not null, default: `now()`]
 }
 
 Table salud.lesiones {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  tipo_accidente_id smallint [ref: > core.tipos_accidente.id]
+  funcionario_id bigint [not null]
+  tipo_accidente_id smallint
   fecha_evento date [not null]
   lugar_evento text
   descripcion text [not null]
-  en_servicio boolean
+  en_servicio boolean [not null, default: true]
   parte_afectada text
-  centro_medico_id bigint [ref: > salud.centros_medicos.id]
-  medico_id bigint [ref: > salud.medicos.id]
-  diagnostico_id int [ref: > salud.diagnosticos.id]
+  centro_medico_id bigint
+  medico_id bigint
+  diagnostico_id int
   dias_incapacidad smallint
   secuelas text
   documento_url text
+  created_at timestamptz [not null, default: `now()`]
 }
 
 Table salud.hospitalizaciones {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  es_funcionario boolean
-  carga_familiar_id bigint [ref: > personal.carga_familiar.id]
-  centro_medico_id bigint [ref: > salud.centros_medicos.id]
-  medico_id bigint [ref: > salud.medicos.id]
-  diagnostico_id int [ref: > salud.diagnosticos.id]
+  funcionario_id bigint [not null]
+  es_funcionario boolean [not null, default: true]
+  carga_familiar_id bigint
+  centro_medico_id bigint
+  medico_id bigint
+  diagnostico_id int
   fecha_ingreso date [not null]
   fecha_egreso date
   motivo text
   procedimiento text
   monto_estimado numeric(15,2)
   cubierto_hcm boolean
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
 }
 
 Table salud.consultas {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  medico_id bigint [ref: > salud.medicos.id]
-  fecha timestamptz
+  funcionario_id bigint [not null]
+  medico_id bigint
+  fecha timestamptz [not null, default: `now()`]
   motivo text
   sintomas text
-  diagnostico_id int [ref: > salud.diagnosticos.id]
+  diagnostico_id int
   tratamiento text
   observaciones text
   documento_url text
@@ -916,23 +1057,24 @@ Table salud.consultas {
 
 Table salud.hcm {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null]
   poliza text
   aseguradora text
   fecha_inicio date
   fecha_fin date
   monto_cobertura numeric(15,2)
-  incluye_familiares boolean
-  activo boolean [default: true]
+  incluye_familiares boolean [not null, default: true]
+  activo boolean [not null, default: true]
+  observaciones text
 }
 
 Table salud.evaluacion_fisica {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null]
   fecha date [not null]
   peso_kg numeric(5,2)
   estatura_cm numeric(5,2)
-  imc numeric(5,2) [note: 'GENERATED']
+  imc numeric(5,2)
   presion_sistolica smallint
   presion_diastolica smallint
   pulso smallint
@@ -940,116 +1082,139 @@ Table salud.evaluacion_fisica {
   abdominales smallint
   tiempo_carrera_seg int
   apto boolean
-  medico_id bigint [ref: > salud.medicos.id]
+  observaciones text
+  medico_id bigint
+  created_at timestamptz [not null, default: `now()`]
 }
 
-// =============================================================================
-// OPS — operaciones
-// =============================================================================
 Table ops.guardias {
   id bigint [pk, increment]
   fecha date [not null]
-  estacion_id smallint [not null, ref: > org.estaciones.id]
-  seccion varchar(1)
+  estacion_id smallint [not null]
+  seccion char(1)
   turno text [not null]
   hora_inicio time [not null]
   hora_fin time [not null]
-  jefe_guardia_id bigint [ref: > personal.funcionarios.id]
-  cerrada boolean
+  jefe_guardia_id bigint
+  observaciones text
+  cerrada boolean [not null, default: false]
   cerrada_at timestamptz
+  cerrada_por bigint
+  created_at timestamptz [not null, default: `now()`]
+  metadata jsonb [default: `'{}'::jsonb`]
 
-  indexes { (fecha, estacion_id, seccion, turno) [unique] }
+  indexes {
+    (fecha, estacion_id, seccion, turno) [unique]
+  }
 }
 
 Table ops.guardia_funcionarios {
   id bigint [pk, increment]
-  guardia_id bigint [not null, ref: > ops.guardias.id]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  guardia_id bigint [not null]
+  funcionario_id bigint [not null]
   rol_guardia text
   asistio boolean
   motivo_inasistencia text
   hora_llegada time
   hora_salida time
+  observaciones text
 
-  indexes { (guardia_id, funcionario_id) [unique] }
+  indexes {
+    (guardia_id, funcionario_id) [unique]
+  }
 }
 
 Table ops.apertura_cierre_diaria {
   id bigint [pk, increment]
   fecha date [not null]
-  estacion_id smallint [not null, ref: > org.estaciones.id]
+  estacion_id smallint [not null]
   abierta_at timestamptz
   cerrada_at timestamptz
-  abierta_por bigint [ref: > personal.funcionarios.id]
-  cerrada_por bigint [ref: > personal.funcionarios.id]
+  abierta_por bigint
+  cerrada_por bigint
   novedades text
 
-  indexes { (fecha, estacion_id) [unique] }
+  indexes {
+    (fecha, estacion_id) [unique]
+  }
 }
 
 Table ops.permisos {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null]
   tipo text [not null]
   fecha_inicio date [not null]
   fecha_fin date [not null]
   horas numeric(5,2)
   motivo text [not null]
-  autorizado boolean
-  autorizado_por bigint [ref: > personal.funcionarios.id]
+  autorizado boolean [not null, default: false]
+  autorizado_por bigint
   autorizado_at timestamptz
   documento_url text
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
+  metadata jsonb [default: `'{}'::jsonb`]
 }
 
 Table ops.solicitudes_permiso {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null]
   fecha_inicio date [not null]
   fecha_fin date [not null]
   motivo text [not null]
-  estatus estatus_solicitud
-  permiso_id bigint [ref: > ops.permisos.id]
+  estatus core.estatus_solicitud [not null, default: 'PENDIENTE']
+  permiso_id bigint
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
 }
 
 Table ops.vacaciones {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null]
   periodo_anio smallint [not null]
   fecha_inicio date [not null]
   fecha_fin date [not null]
   dias_habiles smallint
-  dias_calendario smallint [note: 'GENERATED']
-  bono_pagado boolean
+  dias_calendario smallint
+  bono_pagado boolean [not null, default: false]
   monto_bono numeric(15,2)
   fecha_pago_bono date
-  fraccionada boolean
-  autorizado boolean
-  autorizado_por bigint [ref: > personal.funcionarios.id]
+  fraccionada boolean [not null, default: false]
+  autorizado boolean [not null, default: false]
+  autorizado_por bigint
+  documento_url text
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
+  metadata jsonb [default: `'{}'::jsonb`]
 }
 
 Table ops.firmantes_vacaciones {
   id smallint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null]
   cargo_firma text [not null]
-  orden smallint
-  activo boolean [default: true]
+  orden smallint [not null, default: 0]
+  activo boolean [not null, default: true]
 }
 
 Table ops.comisiones_servicio {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  institucion_id bigint [ref: > core.instituciones.id]
+  funcionario_id bigint [not null]
+  institucion_id bigint
   institucion_libre text
   cargo_comision text
   fecha_inicio date [not null]
   fecha_fin date
   resolucion text
-  activo boolean [default: true]
+  documento_url text
+  observaciones text
+  activo boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  metadata jsonb [default: `'{}'::jsonb`]
 }
 
 Table ops.faltas {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null]
   tipo_falta text [not null]
   fecha date [not null]
   descripcion text [not null]
@@ -1058,18 +1223,25 @@ Table ops.faltas {
   fecha_inicio_susp date
   fecha_fin_susp date
   resolucion text
-  apelada boolean
+  documento_url text
+  apelada boolean [not null, default: false]
+  resultado_apelacion text
+  created_at timestamptz [not null, default: `now()`]
+  metadata jsonb [default: `'{}'::jsonb`]
 }
 
 Table ops.procesos_administrativos {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  expediente text [unique, not null]
+  funcionario_id bigint [not null]
+  expediente text [not null, unique]
   fecha_apertura date [not null]
   fecha_cierre date
   motivo text [not null]
   resultado text
-  estatus text
+  estatus text [not null, default: 'ABIERTO']
+  documento_url text
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
 }
 
 Table ops.ordenes_generales {
@@ -1078,44 +1250,50 @@ Table ops.ordenes_generales {
   fecha date [not null]
   asunto text [not null]
   cuerpo text
-  firmada_por_id bigint [ref: > personal.funcionarios.id]
-  es_voluntarios boolean
-  publicada boolean
+  firmada_por_id bigint
+  es_voluntarios boolean [not null, default: false]
+  documento_url text
+  publicada boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
 
-  indexes { (numero, fecha) [unique] }
+  indexes {
+    (numero, fecha) [unique]
+  }
 }
 
 Table ops.actividades_operativas {
   id bigint [pk, increment]
-  estacion_id smallint [ref: > org.estaciones.id]
+  estacion_id smallint
   fecha timestamptz [not null]
   fecha_fin timestamptz
   tipo text [not null]
   direccion text
-  parroquia_id int [ref: > geo.parroquias.id]
+  parroquia_id int
   descripcion text
+  danos_personales text
+  danos_materiales text
   funcionarios_count smallint
   unidades_count smallint
+  documento_url text
+  created_at timestamptz [not null, default: `now()`]
 }
 
-// =============================================================================
-// CARRERA
-// =============================================================================
 Table carrera.cursos {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
+  descripcion text
   horas smallint
   institucion text
-  es_ascenso boolean
-  nivel_jerarquia_destino_id smallint [ref: > core.jerarquias.id]
-  activo boolean [default: true]
+  es_ascenso boolean [not null, default: false]
+  nivel_jerarquia_destino_id smallint
+  activo boolean [not null, default: true]
 }
 
 Table carrera.cursos_realizados {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  curso_id smallint [ref: > carrera.cursos.id]
+  funcionario_id bigint [not null]
+  curso_id smallint
   nombre_libre text
   institucion text
   fecha_inicio date
@@ -1124,50 +1302,66 @@ Table carrera.cursos_realizados {
   nota numeric(5,2)
   aprobado boolean
   certificado_url text
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
+  metadata jsonb [default: `'{}'::jsonb`]
 }
 
 Table carrera.periodos_evaluacion {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
   fecha_inicio date [not null]
   fecha_fin date [not null]
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 }
 
 Table carrera.categorias_evaluar {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
-  peso numeric(5,2)
-  orden smallint
-  activo boolean [default: true]
+  peso numeric(5,2) [not null, default: 1.0]
+  orden smallint [not null, default: 0]
+  activo boolean [not null, default: true]
 }
 
 Table carrera.factores_porcentajes {
   id smallint [pk, increment]
-  categoria_id smallint [not null, ref: > carrera.categorias_evaluar.id]
+  categoria_id smallint [not null]
   codigo text [not null]
   nombre text [not null]
   porcentaje numeric(5,2) [not null]
+
+  indexes {
+    (categoria_id, codigo) [unique]
+  }
 }
 
 Table carrera.evaluaciones {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  periodo_id smallint [not null, ref: > carrera.periodos_evaluacion.id]
+  funcionario_id bigint [not null]
+  periodo_id smallint [not null]
   tipo text [not null]
-  evaluador_id bigint [ref: > personal.funcionarios.id]
+  evaluador_id bigint
   nota_total numeric(5,2)
-  estatus text
+  estatus text [not null, default: 'BORRADOR']
+  documento_url text
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
+  metadata jsonb [default: `'{}'::jsonb`]
+
+  indexes {
+    (funcionario_id, periodo_id, tipo) [unique]
+  }
 }
 
 Table carrera.evaluaciones_detalle {
   id bigint [pk, increment]
-  evaluacion_id bigint [not null, ref: > carrera.evaluaciones.id]
-  categoria_id smallint [ref: > carrera.categorias_evaluar.id]
-  factor_id smallint [ref: > carrera.factores_porcentajes.id]
+  evaluacion_id bigint [not null]
+  categoria_id smallint
+  factor_id smallint
   puntaje numeric(5,2)
+  observacion text
 }
 
 Table carrera.procesos_ascenso {
@@ -1175,46 +1369,55 @@ Table carrera.procesos_ascenso {
   nombre text [not null]
   fecha_inicio date [not null]
   fecha_fin date
-  jerarquia_origen_id smallint [ref: > core.jerarquias.id]
-  jerarquia_destino_id smallint [ref: > core.jerarquias.id]
-  estatus text
+  jerarquia_origen_id smallint
+  jerarquia_destino_id smallint
+  estatus text [not null, default: 'ABIERTO']
+  resolucion text
+  observaciones text
 }
 
 Table carrera.ascensos {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  proceso_id bigint [ref: > carrera.procesos_ascenso.id]
-  jerarquia_anterior_id smallint [ref: > core.jerarquias.id]
-  jerarquia_nueva_id smallint [not null, ref: > core.jerarquias.id]
+  funcionario_id bigint [not null]
+  proceso_id bigint
+  jerarquia_anterior_id smallint
+  jerarquia_nueva_id smallint [not null]
   fecha_efectiva date [not null]
   resolucion text
+  documento_url text
   nota_evaluacion numeric(5,2)
   posicion_lista int
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
+  metadata jsonb [default: `'{}'::jsonb`]
 }
 
 Table carrera.condecoraciones {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
+  descripcion text
   nivel text
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 }
 
 Table carrera.reconocimientos {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  condecoracion_id smallint [ref: > carrera.condecoraciones.id]
-  institucion_id bigint [ref: > core.instituciones.id]
+  funcionario_id bigint [not null]
+  condecoracion_id smallint
+  institucion_id bigint
   nombre_libre text
   fecha_otorgamiento date [not null]
   motivo text
   resolucion text
+  documento_url text
+  created_at timestamptz [not null, default: `now()`]
 }
 
 Table carrera.meritos {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  periodo_id smallint [ref: > carrera.periodos_evaluacion.id]
+  funcionario_id bigint [not null]
+  periodo_id smallint
   puntaje_evaluacion numeric(7,2)
   puntaje_cursos numeric(7,2)
   puntaje_actividades numeric(7,2)
@@ -1222,28 +1425,29 @@ Table carrera.meritos {
   puntaje_faltas numeric(7,2)
   puntaje_total numeric(7,2)
   posicion int
+  fecha_calculo timestamptz [not null, default: `now()`]
 
-  indexes { (funcionario_id, periodo_id) [unique] }
+  indexes {
+    (funcionario_id, periodo_id) [unique]
+  }
 }
 
-// =============================================================================
-// EQUIPO
-// =============================================================================
 Table equipo.tipos_proteccion {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
-  requiere_talla boolean
+  descripcion text
+  requiere_talla boolean [not null, default: true]
   grupo_talla text
   vida_util_meses smallint
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 }
 
 Table equipo.proteccion_inventario {
   id bigint [pk, increment]
-  tipo_id smallint [not null, ref: > equipo.tipos_proteccion.id]
-  proveedor_id bigint [ref: > core.proveedores.id]
-  talla_id smallint [ref: > core.tallas.id]
+  tipo_id smallint [not null]
+  proveedor_id bigint
+  talla_id smallint
   marca text
   modelo text
   color text
@@ -1252,131 +1456,157 @@ Table equipo.proteccion_inventario {
   fecha_adquisicion date
   fecha_vence date
   costo numeric(15,2)
-  estatus text
-  estacion_id smallint [ref: > org.estaciones.id]
+  estatus text [not null, default: 'DISPONIBLE']
+  estacion_id smallint
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  metadata jsonb [default: `'{}'::jsonb`]
 }
 
 Table equipo.proteccion_asignaciones {
   id bigint [pk, increment]
-  inventario_id bigint [not null, ref: > equipo.proteccion_inventario.id]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  inventario_id bigint [not null]
+  funcionario_id bigint [not null]
   fecha_entrega date [not null]
   fecha_devolucion date
   estado_entrega text
   estado_devolucion text
-  devuelto boolean
+  devuelto boolean [not null, default: false]
+  documento_url text
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
 }
 
 Table equipo.proteccion_despachos {
   id bigint [pk, increment]
-  numero text [unique, not null]
+  numero text [not null, unique]
   fecha date [not null]
-  estacion_id smallint [ref: > org.estaciones.id]
-  tipo_movimiento tipo_movimiento_inventario
+  estacion_id smallint
+  tipo_movimiento core.tipo_movimiento_inventario [not null]
   motivo text
+  documento_url text
+  created_at timestamptz [not null, default: `now()`]
+  created_by bigint
 }
 
 Table equipo.proteccion_despacho_detalle {
   id bigint [pk, increment]
-  despacho_id bigint [not null, ref: > equipo.proteccion_despachos.id]
-  inventario_id bigint [ref: > equipo.proteccion_inventario.id]
-  tipo_id smallint [ref: > equipo.tipos_proteccion.id]
-  talla_id smallint [ref: > core.tallas.id]
-  cantidad int
-  funcionario_id bigint [ref: > personal.funcionarios.id]
+  despacho_id bigint [not null]
+  inventario_id bigint
+  tipo_id smallint
+  talla_id smallint
+  cantidad int [not null, default: 1]
+  funcionario_id bigint
+  observaciones text
 }
 
 Table equipo.tipos_uniforme {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
   grupo_talla text
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 }
 
 Table equipo.uniformes_inventario {
   id bigint [pk, increment]
-  tipo_id smallint [not null, ref: > equipo.tipos_uniforme.id]
-  proveedor_id bigint [ref: > core.proveedores.id]
-  talla_id smallint [ref: > core.tallas.id]
+  tipo_id smallint [not null]
+  proveedor_id bigint
+  talla_id smallint
   color text
-  cantidad_disponible int
-  cantidad_total int
+  cantidad_disponible int [not null, default: 0]
+  cantidad_total int [not null, default: 0]
   fecha_adquisicion date
   costo_unitario numeric(15,2)
-  estacion_id smallint [ref: > org.estaciones.id]
-  activo boolean [default: true]
+  estacion_id smallint
+  activo boolean [not null, default: true]
 
-  indexes { (tipo_id, talla_id, color, estacion_id) [unique] }
+  indexes {
+    (tipo_id, talla_id, color, estacion_id) [unique]
+  }
 }
 
 Table equipo.uniformes_asignaciones {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  tipo_id smallint [not null, ref: > equipo.tipos_uniforme.id]
-  talla_id smallint [ref: > core.tallas.id]
-  cantidad int
+  funcionario_id bigint [not null]
+  tipo_id smallint [not null]
+  talla_id smallint
+  cantidad int [not null, default: 1]
   fecha_entrega date [not null]
+  documento_url text
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
 }
 
 Table equipo.uniformes_despachos {
   id bigint [pk, increment]
-  numero text [unique, not null]
+  numero text [not null, unique]
   fecha date [not null]
-  estacion_id smallint [ref: > org.estaciones.id]
-  tipo_movimiento tipo_movimiento_inventario
+  estacion_id smallint
+  tipo_movimiento core.tipo_movimiento_inventario [not null]
   motivo text
+  documento_url text
+  created_at timestamptz [not null, default: `now()`]
 }
 
 Table equipo.uniformes_despacho_detalle {
   id bigint [pk, increment]
-  despacho_id bigint [not null, ref: > equipo.uniformes_despachos.id]
-  tipo_id smallint [ref: > equipo.tipos_uniforme.id]
-  talla_id smallint [ref: > core.tallas.id]
-  cantidad int
-  funcionario_id bigint [ref: > personal.funcionarios.id]
+  despacho_id bigint [not null]
+  tipo_id smallint
+  talla_id smallint
+  cantidad int [not null, default: 1]
+  funcionario_id bigint
+  observaciones text
 }
 
 Table equipo.radio_marcas {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
 }
 
 Table equipo.radio_modelos {
   id smallint [pk, increment]
-  marca_id smallint [not null, ref: > equipo.radio_marcas.id]
+  marca_id smallint [not null]
   codigo text [not null]
   nombre text [not null]
 
-  indexes { (marca_id, codigo) [unique] }
+  indexes {
+    (marca_id, codigo) [unique]
+  }
 }
 
 Table equipo.radios {
   id bigint [pk, increment]
-  modelo_id smallint [not null, ref: > equipo.radio_modelos.id]
-  serial text [unique, not null]
+  modelo_id smallint [not null]
+  serial text [not null, unique]
   placa_inv text
   frecuencia text
   canal text
   fecha_adquisicion date
   costo numeric(15,2)
-  estacion_id smallint [ref: > org.estaciones.id]
-  estatus text
+  estacion_id smallint
+  estatus text [not null, default: 'DISPONIBLE']
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
+  metadata jsonb [default: `'{}'::jsonb`]
 }
 
 Table equipo.radio_asignaciones {
   id bigint [pk, increment]
-  radio_id bigint [not null, ref: > equipo.radios.id]
-  funcionario_id bigint [ref: > personal.funcionarios.id]
-  estacion_id smallint [ref: > org.estaciones.id]
+  radio_id bigint [not null]
+  funcionario_id bigint
+  estacion_id smallint
   fecha_asignacion date [not null]
   fecha_devolucion date
+  documento_url text
+  observaciones text
 }
 
 Table equipo.radio_mantenimientos {
   id bigint [pk, increment]
-  radio_id bigint [not null, ref: > equipo.radios.id]
+  radio_id bigint [not null]
   fecha_ingreso date [not null]
   fecha_salida date
   motivo text
@@ -1384,193 +1614,217 @@ Table equipo.radio_mantenimientos {
   repuestos text
   costo numeric(15,2)
   tecnico text
-  estatus text
+  estatus text [not null, default: 'EN_TALLER']
+  observaciones text
 }
 
 Table equipo.higiene_seguridad {
   id bigint [pk, increment]
-  estacion_id smallint [ref: > org.estaciones.id]
+  estacion_id smallint
   fecha date [not null]
   tipo text [not null]
   descripcion text [not null]
-  responsable_id bigint [ref: > personal.funcionarios.id]
-  cerrada boolean
+  responsable_id bigint
+  documento_url text
+  cerrada boolean [not null, default: false]
   fecha_cierre date
+  created_at timestamptz [not null, default: `now()`]
 }
 
-// =============================================================================
-// BENEFICIOS
-// =============================================================================
 Table beneficios.ayudas {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  tipo_solicitud_id smallint [not null, ref: > core.tipos_solicitud.id]
+  funcionario_id bigint [not null]
+  tipo_solicitud_id smallint [not null]
   monto_solicitado numeric(15,2)
   monto_aprobado numeric(15,2)
   monto_pagado numeric(15,2)
-  fecha_solicitud date [not null]
+  fecha_solicitud date [not null, default: `CURRENT_DATE`]
   fecha_aprobacion date
   fecha_pago date
   motivo text [not null]
-  beneficiario_id bigint [ref: > personal.carga_familiar.id]
-  estatus estatus_solicitud
-  banco_id smallint [ref: > core.bancos.id]
+  beneficiario_id bigint
+  estatus core.estatus_solicitud [not null, default: 'PENDIENTE']
+  documento_url text
+  soporte_url text
+  referencia_pago text
+  banco_id smallint
   cuenta text
-  created_by bigint [ref: > seguridad.usuarios.id]
-  aprobado_por bigint [ref: > seguridad.usuarios.id]
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  created_by bigint
+  aprobado_por bigint
+  metadata jsonb [default: `'{}'::jsonb`]
 }
 
 Table beneficios.ayuda_detalle {
   id bigint [pk, increment]
-  ayuda_id bigint [not null, ref: > beneficios.ayudas.id]
+  ayuda_id bigint [not null]
   concepto text [not null]
-  cantidad numeric(10,2)
+  cantidad numeric(10,2) [not null, default: 1]
   monto_unitario numeric(15,2) [not null]
-  monto_total numeric(15,2) [note: 'GENERATED']
+  monto_total numeric(15,2)
+  observaciones text
 }
 
 Table beneficios.tipos_beneficio {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
+  descripcion text
   monto_default numeric(15,2)
   periodicidad text
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 }
 
 Table beneficios.entregas {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  tipo_beneficio_id smallint [not null, ref: > beneficios.tipos_beneficio.id]
+  funcionario_id bigint [not null]
+  tipo_beneficio_id smallint [not null]
   periodo text
   monto numeric(15,2)
   cantidad int
-  fecha_entrega date [not null]
+  fecha_entrega date [not null, default: `CURRENT_DATE`]
   referencia text
-  estatus estatus_solicitud
+  documento_url text
+  estatus core.estatus_solicitud [not null, default: 'PAGADO']
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
 
-  indexes { (funcionario_id, tipo_beneficio_id, periodo) [unique] }
+  indexes {
+    (funcionario_id, tipo_beneficio_id, periodo) [unique]
+  }
 }
 
 Table beneficios.entrega_pagos {
   id bigint [pk, increment]
-  entrega_id bigint [not null, ref: > beneficios.entregas.id]
+  entrega_id bigint [not null]
   monto numeric(15,2) [not null]
   fecha date [not null]
   referencia text
-  banco_id smallint [ref: > core.bancos.id]
+  banco_id smallint
+  observaciones text
 }
 
-// =============================================================================
-// VIVIENDA
-// =============================================================================
 Table vivienda.programas {
   id smallint [pk, increment]
-  codigo text [unique, not null]
+  codigo text [not null, unique]
   nombre text [not null]
   descripcion text
   cupos_total int
-  cupos_adjudicados int
+  cupos_adjudicados int [not null, default: 0]
   fecha_inicio date
   fecha_fin date
-  activo boolean [default: true]
+  activo boolean [not null, default: true]
 }
 
 Table vivienda.postulaciones {
   id bigint [pk, increment]
-  programa_id smallint [not null, ref: > vivienda.programas.id]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  fecha_postulacion date
+  programa_id smallint [not null]
+  funcionario_id bigint [not null]
+  fecha_postulacion date [not null, default: `CURRENT_DATE`]
   puntaje_socio_economico numeric(5,2)
-  estatus estatus_solicitud
+  estatus core.estatus_solicitud [not null, default: 'PENDIENTE']
+  observaciones text
 
-  indexes { (programa_id, funcionario_id) [unique] }
+  indexes {
+    (programa_id, funcionario_id) [unique]
+  }
 }
 
 Table vivienda.adjudicaciones {
   id bigint [pk, increment]
-  postulacion_id bigint [unique, not null, ref: > vivienda.postulaciones.id]
+  postulacion_id bigint [not null, unique]
   fecha_adjudicacion date [not null]
   fecha_entrega date
   direccion text
-  parroquia_id int [ref: > geo.parroquias.id]
+  parroquia_id int
+  documento_url text
+  observaciones text
 }
 
 Table vivienda.casos_sociales {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null]
   tipo_caso text [not null]
   descripcion text
-  fecha_apertura date
+  fecha_apertura date [not null, default: `CURRENT_DATE`]
   fecha_cierre date
-  estatus text
+  estatus text [not null, default: 'ACTIVO']
   direccion_actual text
-  parroquia_id int [ref: > geo.parroquias.id]
+  parroquia_id int
   cantidad_familiares smallint
+  visitas smallint [not null, default: 0]
+  documento_url text
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
 }
 
 Table vivienda.visitas_sociales {
   id bigint [pk, increment]
-  caso_id bigint [not null, ref: > vivienda.casos_sociales.id]
+  caso_id bigint [not null]
   fecha date [not null]
-  visitador_id bigint [ref: > personal.funcionarios.id]
+  visitador_id bigint
   hallazgos text
   recomendaciones text
+  documento_url text
 }
 
-// =============================================================================
-// EGRESOS
-// =============================================================================
 Table egresos.solicitudes_jubilacion {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  fecha_solicitud date
+  funcionario_id bigint [not null]
+  fecha_solicitud date [not null, default: `CURRENT_DATE`]
   fecha_efectiva_propuesta date
-  anios_servicio numeric(5,2)
+  "años_servicio" numeric(5,2)
   motivo text
-  estatus estatus_solicitud
+  estatus core.estatus_solicitud [not null, default: 'PENDIENTE']
   resolucion text
+  documento_url text
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
 }
 
 Table egresos.pre_jubilados {
   id bigint [pk, increment]
-  funcionario_id bigint [unique, not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null, unique]
   fecha_inicio date [not null]
   fecha_estimada_jubilacion date
-  anios_servicio numeric(5,2)
+  "años_servicio" numeric(5,2)
   pension_estimada numeric(15,2)
+  observaciones text
 }
 
 Table egresos.jubilados {
   id bigint [pk, increment]
-  funcionario_id bigint [unique, not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null, unique]
   fecha_jubilacion date [not null]
-  anios_servicio numeric(5,2)
+  "años_servicio" numeric(5,2)
   tipo_jubilacion text
   pension_mensual numeric(15,2)
-  moneda varchar(3)
+  moneda char(3) [default: 'VES']
   resolucion text
-  activo boolean [default: true]
+  documento_url text
+  activo boolean [not null, default: true]
+  observaciones text
 }
 
 Table egresos.fallecimientos {
   id bigint [pk, increment]
-  funcionario_id bigint [unique, not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null, unique]
   fecha_fallecimiento date [not null]
-  en_servicio boolean
+  en_servicio boolean [not null, default: false]
   causa text
   lugar text
   acta_defuncion text
-  beneficio_funerario_pagado boolean
+  documento_url text
+  beneficio_funerario_pagado boolean [not null, default: false]
+  observaciones text
 }
 
-// =============================================================================
-// DOCUMENTOS
-// =============================================================================
 Table documentos.acervo {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
-  tipo_documento_id smallint [not null, ref: > core.tipos_documento.id]
+  funcionario_id bigint [not null]
+  tipo_documento_id smallint [not null]
   titulo text [not null]
   numero text
   referencia text
@@ -1578,94 +1832,689 @@ Table documentos.acervo {
   documento_url text
   tamano_bytes bigint
   hash_sha256 text
-  created_by bigint [ref: > seguridad.usuarios.id]
+  observaciones text
+  created_at timestamptz [not null, default: `now()`]
+  created_by bigint
 }
 
 Table documentos.oficios {
   id bigint [pk, increment]
-  numero text [unique, not null]
+  numero text [not null, unique]
   fecha date [not null]
   tipo text [not null]
   asunto text [not null]
   cuerpo text
-  remitente_id bigint [ref: > personal.funcionarios.id]
-  archivado boolean
+  remitente_id bigint
+  documento_url text
+  archivado boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
 }
 
 Table documentos.oficios_destinatarios {
   id bigint [pk, increment]
-  oficio_id bigint [not null, ref: > documentos.oficios.id]
-  funcionario_id bigint [ref: > personal.funcionarios.id]
-  institucion_id bigint [ref: > core.instituciones.id]
+  oficio_id bigint [not null]
+  funcionario_id bigint
+  institucion_id bigint
   nombre_libre text
-  es_copia boolean
+  es_copia boolean [not null, default: false]
 }
 
 Table documentos.actas {
   id bigint [pk, increment]
   numero text [not null]
   fecha date [not null]
-  tipo text
+  tipo text [not null, default: 'GENERAL']
   lugar text
   motivo text
   resumen text
   acuerdos text
+  documento_url text
+  created_at timestamptz [not null, default: `now()`]
 
-  indexes { (numero, fecha, tipo) [unique] }
+  indexes {
+    (numero, fecha, tipo) [unique]
+  }
 }
 
 Table documentos.actas_asistentes {
   id bigint [pk, increment]
-  acta_id bigint [not null, ref: > documentos.actas.id]
-  funcionario_id bigint [ref: > personal.funcionarios.id]
+  acta_id bigint [not null]
+  funcionario_id bigint
   nombre_libre text
   rol text
-  firmo boolean
+  firmo boolean [not null, default: false]
+  observacion text
 }
 
 Table documentos.firmas_autorizadas {
   id bigint [pk, increment]
-  funcionario_id bigint [not null, ref: > personal.funcionarios.id]
+  funcionario_id bigint [not null]
   cargo_firma text [not null]
   contexto text
   fecha_inicio date [not null]
   fecha_fin date
-  activa boolean [default: true]
+  activa boolean [not null, default: true]
   firma_url text
   sello_url text
 }
 
-// =============================================================================
-// AUD — auditoría
-// =============================================================================
 Table aud.log_cambios {
   id bigint [pk, increment]
   schema_name text [not null]
   table_name text [not null]
   registro_id text
-  operacion operacion_audit
-  valor_anterior text [note: 'JSONB']
-  valor_nuevo text [note: 'JSONB']
-  campos_cambiados text [note: 'JSONB']
+  operacion core.operacion_audit [not null]
+  valor_anterior jsonb
+  valor_nuevo jsonb
+  campos_cambiados jsonb
   usuario_id bigint
   usuario_nombre text
-  ip text
-  fecha timestamptz
+  ip inet
+  fecha timestamptz [not null, default: `now()`]
 }
 
 Table aud.log_accesos {
   id bigint [pk, increment]
-  usuario_id bigint [ref: > seguridad.usuarios.id]
+  usuario_id bigint
   usuario citext
-  ip text
+  ip inet
   user_agent text
   sistema_op text
   navegador text
-  tipo_evento tipo_evento_acceso
+  tipo_evento core.tipo_evento_acceso [not null]
   detalle text
-  fecha timestamptz
+  fecha timestamptz [not null, default: `now()`]
 }
 
-// =============================================================================
-// FIN
-// =============================================================================
+Table core.campos_custom {
+  id bigint [pk, increment]
+  entidad text [not null]
+  codigo text [not null]
+  etiqueta text [not null]
+  tipo text [not null]
+  opciones jsonb
+  requerido boolean [not null, default: false]
+  orden int [not null, default: 0]
+  activo boolean [not null, default: true]
+  ayuda_descripcion text
+  created_at timestamptz [not null, default: `now()`]
+  created_by bigint
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by bigint
+
+  indexes {
+    (entidad, codigo) [unique]
+  }
+}
+
+Table seguridad.usuario_rol_scope {
+  id bigint [pk, increment]
+  usuario_id bigint [not null]
+  rol_id smallint [not null]
+  zona_id smallint
+  estacion_id smallint
+  division_id smallint
+  area_id smallint
+  asignado_at timestamptz [not null, default: `now()`]
+  asignado_por bigint
+}
+
+Table core.tipos_personal {
+  id smallserial [pk, increment]
+  codigo text [not null, unique]
+  nombre text [not null]
+  activo boolean [not null, default: true]
+}
+
+Table core.estatus_funcionarios {
+  id smallserial [pk, increment]
+  codigo text [not null, unique]
+  nombre text [not null]
+  activo boolean [not null, default: true]
+}
+
+Table core.instituciones_formadoras {
+  id smallserial [pk, increment]
+  codigo text [not null, unique]
+  nombre text [not null]
+  activo boolean [not null, default: true]
+}
+
+Table core.tipos_vivienda {
+  id smallserial [pk, increment]
+  codigo text [not null, unique]
+  nombre text [not null]
+  activo boolean [not null, default: true]
+}
+
+Table core.tenencias_vivienda {
+  id smallserial [pk, increment]
+  codigo text [not null, unique]
+  nombre text [not null]
+  activo boolean [not null, default: true]
+}
+
+Table core.parentescos {
+  id smallserial [pk, increment]
+  codigo text [not null, unique]
+  nombre text [not null]
+  activo boolean [not null, default: true]
+}
+
+Table core.tipos_nacionalizacion {
+  id smallserial [pk, increment]
+  codigo text [not null, unique]
+  nombre text [not null]
+  activo boolean [not null, default: true]
+}
+
+Table core.idiomas {
+  id smallserial [pk, increment]
+  codigo text [not null, unique]
+  nombre text [not null]
+  activo boolean [not null, default: true]
+}
+
+Table core.paises {
+  id smallserial [pk, increment]
+  codigo text [not null, unique]
+  nombre text [not null]
+  activo boolean [not null, default: true]
+}
+
+Table core.secciones_funcionario {
+  id smallserial [pk, increment]
+  codigo text [not null, unique]
+  nombre text [not null]
+  activo boolean [not null, default: true]
+}
+
+Table personal.funcionario_idiomas {
+  funcionario_id bigint [not null]
+  idioma_id smallint [not null]
+
+  indexes {
+    (funcionario_id, idioma_id) [pk]
+  }
+}
+
+Table seguridad.permisos_recursos {
+  id bigserial [pk, increment]
+  rol_id smallint [not null]
+  recurso_tipo seguridad.tipo_recurso_permiso [not null]
+  recurso_codigo text [not null]
+  nivel seguridad.nivel_acceso_recurso [not null, default: 'none']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (rol_id, recurso_tipo, recurso_codigo) [unique, name: 'uq_permisos_recursos']
+  }
+}
+
+Table ops.movimientos_estatus {
+  id bigint [pk, increment]
+  funcionario_id bigint [not null]
+  tipo text [not null]
+  estatus_anterior core.estatus_funcionario
+  estatus_nuevo core.estatus_funcionario [not null]
+  fecha_efectiva date [not null, default: `CURRENT_DATE`]
+  fecha_fin date
+  motivo text
+  base_legal text
+  resolucion text
+  observaciones text
+  created_by bigint
+  created_at timestamptz [not null, default: `now()`]
+}
+
+TableGroup esquema_core {
+  core.estados_civiles
+  core.grupos_sanguineos
+  core.niveles_educativos
+  core.tipos_nivel_educativo
+  core.especialidades
+  core.jerarquias
+  core.cargos
+  core.condiciones
+  core.tipos_reposo
+  core.tipos_solicitud
+  core.tipos_documento
+  core.tipos_carnet
+  core.tipos_licencia
+  core.tipos_accidente
+  core.tallas
+  core.bancos
+  core.proveedores
+  core.instituciones
+  core.campos_custom
+  core.tipos_personal
+  core.estatus_funcionarios
+  core.instituciones_formadoras
+  core.tipos_vivienda
+  core.tenencias_vivienda
+  core.parentescos
+  core.tipos_nacionalizacion
+  core.idiomas
+  core.paises
+  core.secciones_funcionario
+}
+
+TableGroup esquema_geo {
+  geo.estados
+  geo.municipios
+  geo.parroquias
+}
+
+TableGroup esquema_org {
+  org.zonas
+  org.estaciones
+  org.divisiones
+  org.areas
+  org.dependencias
+  org.areas_operativas
+  org.jefes_area_zona
+}
+
+TableGroup esquema_sys {
+  sys.parametros
+  sys.versiones
+  sys.feriados
+}
+
+TableGroup esquema_seguridad {
+  seguridad.roles
+  seguridad.modulos
+  seguridad.rol_permisos
+  seguridad.usuarios
+  seguridad.usuario_roles
+  seguridad.usuario_permisos
+  seguridad.usuario_scopes
+  seguridad.sesiones
+  seguridad.usuario_rol_scope
+  seguridad.permisos_recursos
+}
+
+TableGroup esquema_personal {
+  personal.funcionarios
+  personal.direcciones
+  personal.carga_familiar
+  personal.educacion
+  personal.habilidades
+  personal.actividades
+  personal.tiempo_admpublica
+  personal.periodos_servicio
+  personal.historico_condiciones
+  personal.historico_numeros_equipo
+  personal.cuentas_bancarias
+  personal.licencias_conducir
+  personal.carnets
+  personal.historico_carnets
+  personal.carnets_vehiculo
+  personal.registro_votacion
+  personal.hogares_patria
+  personal.gdc_habitacional
+  personal.historico_jerarquias
+  personal.historico_ubicaciones
+  personal.postulados
+  personal.funcionario_idiomas
+}
+
+TableGroup esquema_salud {
+  salud.grupos_diagnosticos
+  salud.diagnosticos
+  salud.medicos
+  salud.centros_medicos
+  salud.reposos
+  salud.recurrencias
+  salud.lesiones
+  salud.hospitalizaciones
+  salud.consultas
+  salud.hcm
+  salud.evaluacion_fisica
+}
+
+TableGroup esquema_ops {
+  ops.guardias
+  ops.guardia_funcionarios
+  ops.apertura_cierre_diaria
+  ops.permisos
+  ops.solicitudes_permiso
+  ops.vacaciones
+  ops.firmantes_vacaciones
+  ops.comisiones_servicio
+  ops.faltas
+  ops.procesos_administrativos
+  ops.ordenes_generales
+  ops.actividades_operativas
+  ops.movimientos_estatus
+}
+
+TableGroup esquema_carrera {
+  carrera.cursos
+  carrera.cursos_realizados
+  carrera.periodos_evaluacion
+  carrera.categorias_evaluar
+  carrera.factores_porcentajes
+  carrera.evaluaciones
+  carrera.evaluaciones_detalle
+  carrera.procesos_ascenso
+  carrera.ascensos
+  carrera.condecoraciones
+  carrera.reconocimientos
+  carrera.meritos
+}
+
+TableGroup esquema_equipo {
+  equipo.tipos_proteccion
+  equipo.proteccion_inventario
+  equipo.proteccion_asignaciones
+  equipo.proteccion_despachos
+  equipo.proteccion_despacho_detalle
+  equipo.tipos_uniforme
+  equipo.uniformes_inventario
+  equipo.uniformes_asignaciones
+  equipo.uniformes_despachos
+  equipo.uniformes_despacho_detalle
+  equipo.radio_marcas
+  equipo.radio_modelos
+  equipo.radios
+  equipo.radio_asignaciones
+  equipo.radio_mantenimientos
+  equipo.higiene_seguridad
+}
+
+TableGroup esquema_beneficios {
+  beneficios.ayudas
+  beneficios.ayuda_detalle
+  beneficios.tipos_beneficio
+  beneficios.entregas
+  beneficios.entrega_pagos
+}
+
+TableGroup esquema_vivienda {
+  vivienda.programas
+  vivienda.postulaciones
+  vivienda.adjudicaciones
+  vivienda.casos_sociales
+  vivienda.visitas_sociales
+}
+
+TableGroup esquema_egresos {
+  egresos.solicitudes_jubilacion
+  egresos.pre_jubilados
+  egresos.jubilados
+  egresos.fallecimientos
+}
+
+TableGroup esquema_documentos {
+  documentos.acervo
+  documentos.oficios
+  documentos.oficios_destinatarios
+  documentos.actas
+  documentos.actas_asistentes
+  documentos.firmas_autorizadas
+}
+
+TableGroup esquema_aud {
+  aud.log_cambios
+  aud.log_accesos
+}
+
+Ref: geo.municipios.estado_id > geo.estados.id
+Ref: geo.parroquias.municipio_id > geo.municipios.id
+Ref: org.estaciones.zona_id > org.zonas.id
+Ref: org.estaciones.parroquia_id > geo.parroquias.id
+Ref: org.areas.division_id > org.divisiones.id
+Ref: org.dependencias.area_id > org.areas.id
+Ref: org.areas_operativas.area_id > org.areas.id
+Ref: org.areas_operativas.dependencia_id > org.dependencias.id
+Ref: org.jefes_area_zona.zona_id > org.zonas.id
+Ref: org.jefes_area_zona.area_id > org.areas.id
+Ref: org.jefes_area_zona.cargo_id > core.cargos.id
+Ref: seguridad.rol_permisos.rol_id > seguridad.roles.id [delete: cascade]
+Ref: seguridad.rol_permisos.modulo_id > seguridad.modulos.id [delete: cascade]
+Ref: seguridad.usuario_roles.usuario_id > seguridad.usuarios.id [delete: cascade]
+Ref: seguridad.usuario_roles.rol_id > seguridad.roles.id
+Ref: seguridad.usuario_roles.asignado_por > seguridad.usuarios.id
+Ref: seguridad.usuario_permisos.usuario_id > seguridad.usuarios.id [delete: cascade]
+Ref: seguridad.usuario_permisos.modulo_id > seguridad.modulos.id
+Ref: seguridad.usuario_scopes.usuario_id > seguridad.usuarios.id [delete: cascade]
+Ref: seguridad.usuario_scopes.zona_id > org.zonas.id
+Ref: seguridad.usuario_scopes.estacion_id > org.estaciones.id
+Ref: seguridad.usuario_scopes.division_id > org.divisiones.id
+Ref: seguridad.usuario_scopes.area_id > org.areas.id
+Ref: seguridad.sesiones.usuario_id > seguridad.usuarios.id [delete: cascade]
+Ref fk_usuarios_created_by: seguridad.usuarios.created_by > seguridad.usuarios.id
+Ref fk_usuarios_updated_by: seguridad.usuarios.updated_by > seguridad.usuarios.id
+Ref: personal.funcionarios.estado_civil_id > core.estados_civiles.id
+Ref: personal.funcionarios.grupo_sanguineo_id > core.grupos_sanguineos.id
+Ref: personal.funcionarios.condicion_id > core.condiciones.id
+Ref: personal.funcionarios.jerarquia_id > core.jerarquias.id
+Ref: personal.funcionarios.cargo_id > core.cargos.id
+Ref: personal.funcionarios.zona_id > org.zonas.id
+Ref: personal.funcionarios.estacion_id > org.estaciones.id
+Ref: personal.funcionarios.area_id > org.areas.id
+Ref: personal.funcionarios.dependencia_id > org.dependencias.id
+Ref: personal.funcionarios.division_id > org.divisiones.id
+Ref: personal.funcionarios.nivel_educativo_id > core.niveles_educativos.id
+Ref: personal.funcionarios.especialidad_id > core.especialidades.id
+Ref: personal.funcionarios.created_by > seguridad.usuarios.id
+Ref: personal.funcionarios.updated_by > seguridad.usuarios.id
+Ref fk_usuarios_funcionario: seguridad.usuarios.funcionario_id > personal.funcionarios.id [delete: set null]
+Ref fk_jefes_funcionario: org.jefes_area_zona.funcionario_id > personal.funcionarios.id
+Ref: personal.direcciones.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.direcciones.estado_id > geo.estados.id
+Ref: personal.direcciones.municipio_id > geo.municipios.id
+Ref: personal.direcciones.parroquia_id > geo.parroquias.id
+Ref: personal.carga_familiar.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.carga_familiar.estado_civil_id > core.estados_civiles.id
+Ref: personal.carga_familiar.nivel_educativo_id > core.niveles_educativos.id
+Ref: personal.educacion.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.educacion.nivel_id > core.niveles_educativos.id
+Ref: personal.educacion.tipo_id > core.tipos_nivel_educativo.id
+Ref: personal.habilidades.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.actividades.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.tiempo_admpublica.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.periodos_servicio.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.periodos_servicio.created_by > seguridad.usuarios.id
+Ref: personal.periodos_servicio.updated_by > seguridad.usuarios.id
+Ref: personal.historico_condiciones.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.historico_condiciones.condicion_id > core.condiciones.id
+Ref: personal.historico_numeros_equipo.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.cuentas_bancarias.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.cuentas_bancarias.banco_id > core.bancos.id
+Ref: personal.licencias_conducir.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.licencias_conducir.tipo_licencia_id > core.tipos_licencia.id
+Ref: personal.carnets.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.carnets.tipo_carnet_id > core.tipos_carnet.id
+Ref: personal.historico_carnets.carnet_id > personal.carnets.id [delete: cascade]
+Ref: personal.historico_carnets.usuario_id > seguridad.usuarios.id
+Ref: personal.carnets_vehiculo.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.registro_votacion.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.registro_votacion.parroquia_id > geo.parroquias.id
+Ref: personal.registro_votacion.municipio_id > geo.municipios.id
+Ref: personal.registro_votacion.estado_id > geo.estados.id
+Ref: personal.hogares_patria.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.hogares_patria.parroquia_id > geo.parroquias.id
+Ref: personal.gdc_habitacional.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.gdc_habitacional.parroquia_id > geo.parroquias.id
+Ref: personal.historico_jerarquias.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.historico_jerarquias.jerarquia_id > core.jerarquias.id
+Ref: personal.historico_ubicaciones.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.historico_ubicaciones.zona_id > org.zonas.id
+Ref: personal.historico_ubicaciones.estacion_id > org.estaciones.id
+Ref: personal.historico_ubicaciones.area_id > org.areas.id
+Ref: personal.historico_ubicaciones.dependencia_id > org.dependencias.id
+Ref: personal.historico_ubicaciones.division_id > org.divisiones.id
+Ref: personal.historico_ubicaciones.cargo_id > core.cargos.id
+Ref: personal.postulados.nivel_educativo_id > core.niveles_educativos.id
+Ref: personal.postulados.funcionario_id > personal.funcionarios.id
+Ref: salud.diagnosticos.grupo_id > salud.grupos_diagnosticos.id
+Ref: salud.centros_medicos.parroquia_id > geo.parroquias.id
+Ref: salud.reposos.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: salud.reposos.tipo_reposo_id > core.tipos_reposo.id
+Ref: salud.reposos.diagnostico_id > salud.diagnosticos.id
+Ref: salud.reposos.medico_id > salud.medicos.id
+Ref: salud.reposos.centro_medico_id > salud.centros_medicos.id
+Ref: salud.reposos.reposo_padre_id > salud.reposos.id
+Ref: salud.reposos.created_by > seguridad.usuarios.id
+Ref: salud.recurrencias.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: salud.recurrencias.diagnostico_id > salud.diagnosticos.id
+Ref: salud.lesiones.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: salud.lesiones.tipo_accidente_id > core.tipos_accidente.id
+Ref: salud.lesiones.centro_medico_id > salud.centros_medicos.id
+Ref: salud.lesiones.medico_id > salud.medicos.id
+Ref: salud.lesiones.diagnostico_id > salud.diagnosticos.id
+Ref: salud.hospitalizaciones.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: salud.hospitalizaciones.carga_familiar_id > personal.carga_familiar.id
+Ref: salud.hospitalizaciones.centro_medico_id > salud.centros_medicos.id
+Ref: salud.hospitalizaciones.medico_id > salud.medicos.id
+Ref: salud.hospitalizaciones.diagnostico_id > salud.diagnosticos.id
+Ref: salud.consultas.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: salud.consultas.medico_id > salud.medicos.id
+Ref: salud.consultas.diagnostico_id > salud.diagnosticos.id
+Ref: salud.hcm.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: salud.evaluacion_fisica.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: salud.evaluacion_fisica.medico_id > salud.medicos.id
+Ref: ops.guardias.estacion_id > org.estaciones.id
+Ref: ops.guardias.jefe_guardia_id > personal.funcionarios.id
+Ref: ops.guardias.cerrada_por > seguridad.usuarios.id
+Ref: ops.guardia_funcionarios.guardia_id > ops.guardias.id [delete: cascade]
+Ref: ops.guardia_funcionarios.funcionario_id > personal.funcionarios.id
+Ref: ops.apertura_cierre_diaria.estacion_id > org.estaciones.id
+Ref: ops.apertura_cierre_diaria.abierta_por > personal.funcionarios.id
+Ref: ops.apertura_cierre_diaria.cerrada_por > personal.funcionarios.id
+Ref: ops.permisos.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: ops.permisos.autorizado_por > personal.funcionarios.id
+Ref: ops.solicitudes_permiso.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: ops.solicitudes_permiso.permiso_id > ops.permisos.id
+Ref: ops.vacaciones.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: ops.vacaciones.autorizado_por > personal.funcionarios.id
+Ref: ops.firmantes_vacaciones.funcionario_id > personal.funcionarios.id
+Ref: ops.comisiones_servicio.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: ops.comisiones_servicio.institucion_id > core.instituciones.id
+Ref: ops.faltas.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: ops.procesos_administrativos.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: ops.ordenes_generales.firmada_por_id > personal.funcionarios.id
+Ref: ops.actividades_operativas.estacion_id > org.estaciones.id
+Ref: ops.actividades_operativas.parroquia_id > geo.parroquias.id
+Ref: carrera.cursos.nivel_jerarquia_destino_id > core.jerarquias.id
+Ref: carrera.cursos_realizados.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: carrera.cursos_realizados.curso_id > carrera.cursos.id
+Ref: carrera.factores_porcentajes.categoria_id > carrera.categorias_evaluar.id
+Ref: carrera.evaluaciones.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: carrera.evaluaciones.periodo_id > carrera.periodos_evaluacion.id
+Ref: carrera.evaluaciones.evaluador_id > personal.funcionarios.id
+Ref: carrera.evaluaciones_detalle.evaluacion_id > carrera.evaluaciones.id [delete: cascade]
+Ref: carrera.evaluaciones_detalle.categoria_id > carrera.categorias_evaluar.id
+Ref: carrera.evaluaciones_detalle.factor_id > carrera.factores_porcentajes.id
+Ref: carrera.procesos_ascenso.jerarquia_origen_id > core.jerarquias.id
+Ref: carrera.procesos_ascenso.jerarquia_destino_id > core.jerarquias.id
+Ref: carrera.ascensos.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: carrera.ascensos.proceso_id > carrera.procesos_ascenso.id
+Ref: carrera.ascensos.jerarquia_anterior_id > core.jerarquias.id
+Ref: carrera.ascensos.jerarquia_nueva_id > core.jerarquias.id
+Ref: carrera.reconocimientos.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: carrera.reconocimientos.condecoracion_id > carrera.condecoraciones.id
+Ref: carrera.reconocimientos.institucion_id > core.instituciones.id
+Ref: carrera.meritos.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: carrera.meritos.periodo_id > carrera.periodos_evaluacion.id
+Ref: equipo.proteccion_inventario.tipo_id > equipo.tipos_proteccion.id
+Ref: equipo.proteccion_inventario.proveedor_id > core.proveedores.id
+Ref: equipo.proteccion_inventario.talla_id > core.tallas.id
+Ref: equipo.proteccion_inventario.estacion_id > org.estaciones.id
+Ref: equipo.proteccion_asignaciones.inventario_id > equipo.proteccion_inventario.id
+Ref: equipo.proteccion_asignaciones.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: equipo.proteccion_despachos.estacion_id > org.estaciones.id
+Ref: equipo.proteccion_despachos.created_by > seguridad.usuarios.id
+Ref: equipo.proteccion_despacho_detalle.despacho_id > equipo.proteccion_despachos.id [delete: cascade]
+Ref: equipo.proteccion_despacho_detalle.inventario_id > equipo.proteccion_inventario.id
+Ref: equipo.proteccion_despacho_detalle.tipo_id > equipo.tipos_proteccion.id
+Ref: equipo.proteccion_despacho_detalle.talla_id > core.tallas.id
+Ref: equipo.proteccion_despacho_detalle.funcionario_id > personal.funcionarios.id
+Ref: equipo.uniformes_inventario.tipo_id > equipo.tipos_uniforme.id
+Ref: equipo.uniformes_inventario.proveedor_id > core.proveedores.id
+Ref: equipo.uniformes_inventario.talla_id > core.tallas.id
+Ref: equipo.uniformes_inventario.estacion_id > org.estaciones.id
+Ref: equipo.uniformes_asignaciones.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: equipo.uniformes_asignaciones.tipo_id > equipo.tipos_uniforme.id
+Ref: equipo.uniformes_asignaciones.talla_id > core.tallas.id
+Ref: equipo.uniformes_despachos.estacion_id > org.estaciones.id
+Ref: equipo.uniformes_despacho_detalle.despacho_id > equipo.uniformes_despachos.id [delete: cascade]
+Ref: equipo.uniformes_despacho_detalle.tipo_id > equipo.tipos_uniforme.id
+Ref: equipo.uniformes_despacho_detalle.talla_id > core.tallas.id
+Ref: equipo.uniformes_despacho_detalle.funcionario_id > personal.funcionarios.id
+Ref: equipo.radio_modelos.marca_id > equipo.radio_marcas.id
+Ref: equipo.radios.modelo_id > equipo.radio_modelos.id
+Ref: equipo.radios.estacion_id > org.estaciones.id
+Ref: equipo.radio_asignaciones.radio_id > equipo.radios.id
+Ref: equipo.radio_asignaciones.funcionario_id > personal.funcionarios.id
+Ref: equipo.radio_asignaciones.estacion_id > org.estaciones.id
+Ref: equipo.radio_mantenimientos.radio_id > equipo.radios.id
+Ref: equipo.higiene_seguridad.estacion_id > org.estaciones.id
+Ref: equipo.higiene_seguridad.responsable_id > personal.funcionarios.id
+Ref: beneficios.ayudas.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: beneficios.ayudas.tipo_solicitud_id > core.tipos_solicitud.id
+Ref: beneficios.ayudas.beneficiario_id > personal.carga_familiar.id
+Ref: beneficios.ayudas.banco_id > core.bancos.id
+Ref: beneficios.ayudas.created_by > seguridad.usuarios.id
+Ref: beneficios.ayudas.aprobado_por > seguridad.usuarios.id
+Ref: beneficios.ayuda_detalle.ayuda_id > beneficios.ayudas.id [delete: cascade]
+Ref: beneficios.entregas.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: beneficios.entregas.tipo_beneficio_id > beneficios.tipos_beneficio.id
+Ref: beneficios.entrega_pagos.entrega_id > beneficios.entregas.id [delete: cascade]
+Ref: beneficios.entrega_pagos.banco_id > core.bancos.id
+Ref: vivienda.postulaciones.programa_id > vivienda.programas.id
+Ref: vivienda.postulaciones.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: vivienda.adjudicaciones.postulacion_id > vivienda.postulaciones.id
+Ref: vivienda.adjudicaciones.parroquia_id > geo.parroquias.id
+Ref: vivienda.casos_sociales.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: vivienda.casos_sociales.parroquia_id > geo.parroquias.id
+Ref: vivienda.visitas_sociales.caso_id > vivienda.casos_sociales.id [delete: cascade]
+Ref: vivienda.visitas_sociales.visitador_id > personal.funcionarios.id
+Ref: egresos.solicitudes_jubilacion.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: egresos.pre_jubilados.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: egresos.jubilados.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: egresos.fallecimientos.funcionario_id > personal.funcionarios.id
+Ref: documentos.acervo.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: documentos.acervo.tipo_documento_id > core.tipos_documento.id
+Ref: documentos.acervo.created_by > seguridad.usuarios.id
+Ref: documentos.oficios.remitente_id > personal.funcionarios.id
+Ref: documentos.oficios_destinatarios.oficio_id > documentos.oficios.id [delete: cascade]
+Ref: documentos.oficios_destinatarios.funcionario_id > personal.funcionarios.id
+Ref: documentos.oficios_destinatarios.institucion_id > core.instituciones.id
+Ref: documentos.actas_asistentes.acta_id > documentos.actas.id [delete: cascade]
+Ref: documentos.actas_asistentes.funcionario_id > personal.funcionarios.id
+Ref: documentos.firmas_autorizadas.funcionario_id > personal.funcionarios.id
+Ref: aud.log_accesos.usuario_id > seguridad.usuarios.id
+Ref: core.campos_custom.created_by > seguridad.usuarios.id
+Ref: core.campos_custom.updated_by > seguridad.usuarios.id
+Ref: seguridad.usuario_rol_scope.usuario_id > seguridad.usuarios.id [delete: cascade]
+Ref: seguridad.usuario_rol_scope.rol_id > seguridad.roles.id [delete: cascade]
+Ref: seguridad.usuario_rol_scope.zona_id > org.zonas.id
+Ref: seguridad.usuario_rol_scope.estacion_id > org.estaciones.id
+Ref: seguridad.usuario_rol_scope.division_id > org.divisiones.id
+Ref: seguridad.usuario_rol_scope.area_id > org.areas.id
+Ref: seguridad.usuario_rol_scope.asignado_por > seguridad.usuarios.id
+Ref: personal.funcionarios.institucion_formadora_id > core.instituciones_formadoras.id
+Ref: personal.direcciones.tipo_vivienda_id > core.tipos_vivienda.id
+Ref: personal.direcciones.tenencia_id > core.tenencias_vivienda.id
+Ref: personal.funcionario_idiomas.funcionario_id > personal.funcionarios.id [delete: cascade]
+Ref: personal.funcionario_idiomas.idioma_id > core.idiomas.id [delete: restrict]
+Ref: personal.funcionarios.parentesco_contacto_id > core.parentescos.id
+Ref: personal.funcionarios.licencia_conducir_id > core.tipos_licencia.id
+Ref: personal.funcionarios.tipo_nacionalizacion_id > core.tipos_nacionalizacion.id
+Ref: personal.funcionarios.pais_origen_id > core.paises.id
+Ref: personal.funcionarios.pais_nacimiento_id > core.paises.id
+Ref: personal.funcionarios.seccion_id > core.secciones_funcionario.id
+Ref: personal.carga_familiar.deleted_by > seguridad.usuarios.id [delete: set null]
+Ref: personal.historico_jerarquias.deleted_by > seguridad.usuarios.id [delete: set null]
+Ref: personal.historico_ubicaciones.deleted_by > seguridad.usuarios.id [delete: set null]
+Ref: personal.tiempo_admpublica.deleted_by > seguridad.usuarios.id [delete: set null]
+Ref: personal.habilidades.deleted_by > seguridad.usuarios.id [delete: set null]
+Ref: personal.actividades.deleted_by > seguridad.usuarios.id [delete: set null]
+Ref: personal.carnets.deleted_by > seguridad.usuarios.id [delete: set null]
+Ref: personal.direcciones.deleted_by > seguridad.usuarios.id [delete: set null]
+Ref: seguridad.permisos_recursos.rol_id > seguridad.roles.id [delete: cascade]
+Ref: ops.movimientos_estatus.funcionario_id > personal.funcionarios.id [delete: cascade]
